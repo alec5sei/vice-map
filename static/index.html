@@ -862,121 +862,140 @@
     }
     
     function draw() {
-      const groups = new Map();
-      function add(kind, data) {
-        const key = pointKey(data);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push({ kind, data });
-      }
-      for (const t of state.tasks) add("task", t);
-      for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
-        if (p.lat !== null) add("person", p);
-      }
-      for (const [key, entry] of markers) {
-        if (!groups.has(key)) {
-          entry.marker.remove();
-          markers.delete(key);
-        }
-      }
-      for (const [key, items] of groups) {
-        const sig = JSON.stringify(items);
-        const old = markers.get(key);
-        if (old?.sig === sig) continue;
-        const opened = old?.marker.isPopupOpen();
-        old?.marker.remove();
-        const first = items[0], data = first.data;
-        const tasks = items.filter(i => i.kind === "task");
-        let cls = "reach", glyph = "📍";
-        if (tasks.length) {
-          const firstTask = first.data;
-          if (firstTask.status === "done") {
-            cls = "done";
-            glyph = "✓";
-          } else if (firstTask.status === "accepted") {
-            cls = "accepted";
-            glyph = "▶";
-          } else {
-            cls = firstTask.type || "reach";
-            glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
-          }
-        } else {
-          cls = data.id === state.me.id ? "self" : "friend";
-          glyph = data.id === state.me.id ? "Я" : "●";
-        }
-        if (items.length > 1) glyph = String(items.length);
-        const title = items.length > 1 ? `Объектов: ${items.length}`
-          : first.kind === "task" ? first.data.title : data.name;
-        const normLng = ((data.lng + 180) % 360 + 360) % 360 - 180;
-	const marker = L.marker([data.lat, normLng], {
-          icon: L.divIcon({
-            className: "marker " + cls, html: glyph,
-            iconSize: [40, 40], iconAnchor: [20, 20]
-          }),
-          title, alt: title, riseOnHover: true
-        }).addTo(map).bindPopup(() => popup(items));
-        markers.set(key, { sig, marker });
-        if (opened) marker.openPopup();
-      }
-      
-      // Обновляем радар
-      radarMarkers.forEach((m, key) => {
-        if (!groups.has(key)) {
-          radarMap.removeLayer(m);
-          radarMarkers.delete(key);
-        }
-      });
-      for (const [key, items] of groups) {
-        if (radarMarkers.has(key)) continue;
-        const first = items[0], data = first.data;
-        const tasks = items.filter(i => i.kind === "task");
-        let cls = "reach", glyph = "📍";
-        if (tasks.length) {
-          const ft = first.data;
-          if (ft.status === "done") { cls = "done"; glyph = "✓"; }
-          else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
-          else {
-            cls = ft.type || "reach";
-            glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍";
-          }
-        } else {
-          cls = data.id === state.me.id ? "self" : "friend";
-          glyph = data.id === state.me.id ? "Я" : "●";
-        }
-        const m = L.marker([data.lat, data.lng], {
-          icon: L.divIcon({
-            className: "marker " + cls, html: glyph,
-            iconSize: [24, 24], iconAnchor: [12, 12]
-          })
-        }).addTo(radarMap);
-        radarMarkers.set(key, m);
-      }
-      // Центрируем радар на игроке
-      if (state.me && state.me.lat !== null) {
-        radarMap.setView([state.me.lat, state.me.lng], 15);
-      }
-      
-      const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
-      $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
-      $("account").textContent = state.me ? "Профиль" : "Войти";
-      $("who").textContent = state.me ? state.me.name : "Гость";
-      if (state.me) {
-        $("hearts-display").hidden = false;
-        $("hearts-display").textContent = "❤️ " + state.me.hearts;
-      } else {
-        $("hearts-display").hidden = true;
-      }
-      $("newTask").hidden = !state.me;
-      $("addFriend").hidden = !state.me;
-      $("friendsBtn").hidden = !state.me;
-      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-      if (activeTask) {
-        $("newTask").disabled = true;
-        $("newTask").title = "Сначала завершите текущее задание";
-      } else {
-        $("newTask").disabled = false;
-        $("newTask").title = "";
-      }
+  const groups = new Map();
+  function add(kind, data) {
+    const key = pointKey(data);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ kind, data });
+  }
+  for (const t of state.tasks) add("task", t);
+  for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
+    if (p.lat !== null) add("person", p);
+  }
+  
+  // Удаляем маркеры, которых больше нет
+  for (const [key, entry] of markers) {
+    if (!groups.has(key)) {
+      entry.marker.remove();
+      markers.delete(key);
     }
+  }
+  
+  for (const [key, items] of groups) {
+    const first = items[0], data = first.data;
+    const tasks = items.filter(i => i.kind === "task");
+    
+    // Определяем класс и глиф маркера
+    let cls = "reach", glyph = "📍";
+    if (tasks.length) {
+      const firstTask = first.data;
+      if (firstTask.status === "done") {
+        cls = "done";
+        glyph = "✓";
+      } else if (firstTask.status === "accepted") {
+        cls = "accepted";
+        glyph = "▶";
+      } else {
+        cls = firstTask.type || "reach";
+        glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
+      }
+    } else {
+      cls = data.id === state.me.id ? "self" : "friend";
+      glyph = data.id === state.me.id ? "Я" : "●";
+    }
+    
+    if (items.length > 1) glyph = String(items.length);
+    
+    const title = items.length > 1 ? `Объектов: ${items.length}`
+      : first.kind === "task" ? first.data.title : data.name;
+    
+    // Нормализуем долготу (важно для worldCopyJump)
+    const normLng = ((data.lng + 180) % 360 + 360) % 360 - 180;
+    const normLat = data.lat;
+    
+    // Проверяем, существует ли уже маркер
+    const existing = markers.get(key);
+    
+    if (existing && existing.cls === cls && existing.glyph === glyph) {
+      // Маркер уже есть и выглядит так же — просто обновляем позицию (не пересоздаём!)
+      existing.marker.setLatLng([normLat, normLng]);
+      existing.marker.setPopupContent(() => popup(items));
+      existing.data = data;
+    } else {
+      // Удаляем старый маркер если есть
+      if (existing) existing.marker.remove();
+      
+      // Создаём новый маркер
+      const marker = L.marker([normLat, normLng], {
+        icon: L.divIcon({
+          className: "marker " + cls, html: glyph,
+          iconSize: [40, 40], iconAnchor: [20, 20]
+        }),
+        title, alt: title, riseOnHover: true
+      }).addTo(map).bindPopup(() => popup(items));
+      
+      markers.set(key, { marker, cls, glyph, data });
+    }
+  }
+  
+  // Обновляем радар
+  radarMarkers.forEach((m, key) => {
+    if (!groups.has(key)) {
+      radarMap.removeLayer(m);
+      radarMarkers.delete(key);
+    }
+  });
+  for (const [key, items] of groups) {
+    if (radarMarkers.has(key)) continue;
+    const first = items[0], data = first.data;
+    const tasks = items.filter(i => i.kind === "task");
+    let cls = "reach", glyph = "📍";
+    if (tasks.length) {
+      const ft = first.data;
+      if (ft.status === "done") { cls = "done"; glyph = "✓"; }
+      else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
+      else {
+        cls = ft.type || "reach";
+        glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍";
+      }
+    } else {
+      cls = data.id === state.me.id ? "self" : "friend";
+      glyph = data.id === state.me.id ? "Я" : "●";
+    }
+    const m = L.marker([data.lat, data.lng], {
+      icon: L.divIcon({
+        className: "marker " + cls, html: glyph,
+        iconSize: [24, 24], iconAnchor: [12, 12]
+      })
+    }).addTo(radarMap);
+    radarMarkers.set(key, m);
+  }
+  if (state.me && state.me.lat !== null) {
+    radarMap.setView([state.me.lat, state.me.lng], 15);
+  }
+  
+  const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
+  $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
+  $("account").textContent = state.me ? "Профиль" : "Войти";
+  $("who").textContent = state.me ? state.me.name : "Гость";
+  if (state.me) {
+    $("hearts-display").hidden = false;
+    $("hearts-display").textContent = "❤️ " + state.me.hearts;
+  } else {
+    $("hearts-display").hidden = true;
+  }
+  $("newTask").hidden = !state.me;
+  $("addFriend").hidden = !state.me;
+  $("friendsBtn").hidden = !state.me;
+  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+  if (activeTask) {
+    $("newTask").disabled = true;
+    $("newTask").title = "Сначала завершите текущее задание";
+  } else {
+    $("newTask").disabled = false;
+    $("newTask").title = "";
+  }
+}
     
     async function refresh() {
       const version = ++refreshVersion;
