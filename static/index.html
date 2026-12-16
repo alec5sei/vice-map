@@ -23,10 +23,9 @@
       margin: 0; color: #fff; background: #151024;
       font: 15px/1.45 system-ui, -apple-system, sans-serif;
     }
-    #map { position: fixed; inset: 0; background: #242330; }
-    .leaflet-tile-pane {
-      filter: grayscale(.85) invert(1) hue-rotate(170deg) brightness(.75) contrast(.95);
-    }
+    #map { position: fixed; inset: 0; background: #f0f0f0; }
+    /* УБРАЛИ ТЁМНЫЙ ФИЛЬТР — теперь карта светлая по умолчанию */
+    
     #hud {
       position: fixed; z-index: 600; top: 14px; left: 14px;
       max-width: calc(100vw - 28px); padding: 12px 15px;
@@ -137,8 +136,25 @@
     }
     .route-info strong { color: var(--mint); }
     
+    /* Переключатель стилей карты */
+    #mapStyleSwitcher {
+      position: fixed; z-index: 600; top: 14px; right: 14px;
+      padding: 8px 12px;
+      border: 1px solid var(--line); border-radius: 12px;
+      background: #191326f2; backdrop-filter: blur(8px);
+      box-shadow: 0 6px 32px #0005;
+      color: white; font-size: 13px;
+    }
+    #mapStyleSwitcher select {
+      background: #100c19; color: white;
+      border: 1px solid var(--line); border-radius: 8px;
+      padding: 6px 10px; font-size: 13px;
+      width: auto; min-width: 140px;
+    }
+    
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
+      #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
       #controls button { font-size: 13px; padding: 7px 10px; }
       .brand { font-size: 19px; }
     }
@@ -158,6 +174,18 @@
     </div>
   </div>
 
+  <!-- Переключатель стилей карты -->
+  <div id="mapStyleSwitcher">
+    🗺️ <select id="mapStyleSelect">
+      <option value="voyager">GTA 5 (Voyager)</option>
+      <option value="positron">Минимал (Positron)</option>
+      <option value="opentopo">GTA San Andreas (Topo)</option>
+      <option value="watercolor">Арт (Watercolor)</option>
+      <option value="osm">Обычная (OSM)</option>
+      <option value="vice">Vice City (тёмная)</option>
+    </select>
+  </div>
+
   <div id="pick" hidden>Нажмите на точку карты <button id="cancelPick" style="margin-left:10px; padding: 4px 8px; font-size: 12px;">Отмена</button></div>
   <div id="notice" hidden></div>
   <dialog id="box"></dialog>
@@ -167,9 +195,68 @@
     const box = $("box");
     const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19, worldCopyJump: true }).setView([55.75, 37.61], 10);
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, attribution: '&copy; OpenStreetMap'
-    }).addTo(map);
+    
+    // ===== РАЗНЫЕ СТИЛИ КАРТ =====
+    const tileLayers = {
+      voyager: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }),
+      positron: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }),
+      opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenTopoMap',
+        maxZoom: 17
+      }),
+      watercolor: L.tileLayer('https://tiles.stadiamaps.com/tiles/stamen_watercolor/{z}/{x}/{y}.jpg', {
+        attribution: '&copy; Stamen Design',
+        maxZoom: 18
+      }),
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19
+      }),
+      vice: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19
+      })
+    };
+    
+    // По умолчанию — GTA 5 стиль (Voyager)
+    let currentLayer = tileLayers.voyager;
+    currentLayer.addTo(map);
+    
+    // Обработчик переключения стиля
+    $("mapStyleSelect").addEventListener("change", (e) => {
+      const style = e.target.value;
+      map.removeLayer(currentLayer);
+      currentLayer = tileLayers[style];
+      currentLayer.addTo(map);
+      
+      // Для Vice City стиля добавляем тёмный фильтр
+      const tilePane = document.querySelector('.leaflet-tile-pane');
+      if (style === 'vice') {
+        tilePane.style.filter = 'grayscale(.85) invert(1) hue-rotate(170deg) brightness(.75) contrast(.95)';
+      } else {
+        tilePane.style.filter = 'none';
+      }
+      
+      localStorage.setItem('mapStyle', style);
+    });
+    
+    // Восстанавливаем сохранённый стиль
+    const savedStyle = localStorage.getItem('mapStyle');
+    if (savedStyle && tileLayers[savedStyle]) {
+      $("mapStyleSelect").value = savedStyle;
+      map.removeLayer(currentLayer);
+      currentLayer = tileLayers[savedStyle];
+      currentLayer.addTo(map);
+      if (savedStyle === 'vice') {
+        document.querySelector('.leaflet-tile-pane').style.filter = 'grayscale(.85) invert(1) hue-rotate(170deg) brightness(.75) contrast(.95)';
+      }
+    }
 
     let state = null, picking = false, noticeTimer, refreshVersion = 0;
     let watchId = null; 
@@ -323,7 +410,6 @@
     
     function toggleLiveTracking() {
       const btnEl = $("trackBtn");
-      
       if (watchId !== null) {
         navigator.geolocation.clearWatch(watchId);
         watchId = null;
@@ -337,7 +423,6 @@
         }
         btnEl.textContent = "📡 Запрос координат...";
         btnEl.disabled = true;
-        
         watchId = navigator.geolocation.watchPosition(
           async (pos) => {
             try {
@@ -346,7 +431,6 @@
               btnEl.classList.add("active-track");
               btnEl.disabled = false;
               await refresh();
-              // Обновляем маршрут если есть принятое задание
               const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
               if (activeTask && currentRouteLayer) {
                 showRouteForTask(activeTask);
@@ -371,7 +455,6 @@
     function accountPanel() {
       const c = panel(state.me.name);
       c.append(el("p", "Опубликуйте позицию, чтобы друзья видели вас на карте.", "muted"));
-      
       const bar = el("div", undefined, "bar");
       bar.append(btn("📍 Разовая позиция", async () => {
         const pos = await new Promise((resolve, reject) =>
@@ -382,9 +465,7 @@
         goTo(state.me);
         box.close();
       }, "primary"));
-      
       bar.append(btn("📡 Включить живую позицию", toggleLiveTracking, "", "trackBtn"));
-      
       if (state.me.lat !== null) {
         c.append(el("p", "Последняя публикация: " + stamp(state.me), "muted"));
         bar.append(btn("Скрыть позицию", async () => {
@@ -394,7 +475,6 @@
           accountPanel();
         }));
       }
-      
       bar.append(btn("Выйти", async () => {
         if (watchId !== null) toggleLiveTracking();
         await api("logout", {});
@@ -404,7 +484,6 @@
     }
     
     function startTask() {
-      // Проверяем есть ли принятое задание
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) {
         notice("⚠️ У вас уже есть принятое задание. Завершите или откажитесь от него.");
@@ -423,7 +502,6 @@
     function taskPanel(lat, lng) {
       const c = panel("Новая миссия");
       c.append(el("small", `Координаты: ${lat.toFixed(5)}, ${lng.toFixed(5)}`));
-      
       const typeGrid = el("div", undefined, "type-grid");
       let selectedType = "reach";
       const types = [
@@ -432,7 +510,6 @@
         { id: "reach", icon: "📍", label: "Дойти до точки" },
         { id: "talk", icon: "🗣️", label: "Встретиться" }
       ];
-      
       types.forEach(t => {
         const opt = el("div", undefined, "type-option" + (t.id === selectedType ? " selected" : ""));
         opt.innerHTML = `<span class="icon">${t.icon}</span><span class="label">${t.label}</span>`;
@@ -444,12 +521,10 @@
         typeGrid.append(opt);
       });
       c.append(el("label", "Тип задания"), typeGrid);
-      
       const title = field(c, "Описание задания");
       title.placeholder = "Например: отвезти посылку на ул. Ленина";
       const reward = field(c, "Награда");
       reward.placeholder = "Например: 500 монет";
-      
       const label = el("label", "Исполнитель");
       const select = el("select");
       for (const p of state.links.filter(p => p.accepted)) {
@@ -459,7 +534,6 @@
       }
       label.append(select);
       c.append(label);
-      
       c.append(btn("Разместить метку", async () => {
         if (!title.value.trim()) throw new Error("Введите описание задания");
         await api("tasks", {
@@ -508,21 +582,17 @@
           userLat = pos.latitude;
           userLng = pos.longitude;
         }
-        
         const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
         const response = await fetch(url);
         const data = await response.json();
-        
         if (data.code !== "Ok" || !data.routes.length) {
           notice("⚠️ Не удалось построить маршрут");
           return;
         }
-        
         const route = data.routes[0];
         const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
         const distanceKm = (route.distance / 1000).toFixed(1);
         const durationMin = Math.round(route.duration / 60);
-        
         removeRoute();
         currentRouteLayer = L.polyline(coordinates, {
           color: "#55f3d1",
@@ -531,7 +601,6 @@
           dashArray: null
         }).addTo(map);
         currentRouteTaskId = task.id;
-        
         map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
         notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
       } catch (e) {
@@ -562,8 +631,6 @@
             el("p", "Исполнитель: " + t.assignee_name, "muted"),
             el("p", "💰 Награда: " + t.reward)
           );
-          
-          // Кнопки для исполнителя
           if (t.assignee === state.me.id) {
             if (t.status === "pending") {
               row.append(btn("✅ Принять задание", async () => {
@@ -571,18 +638,15 @@
                 box.close();
                 await refresh();
                 notice("Задание принято! Строим маршрут...");
-                // Находим задание в обновлённом state и показываем маршрут
                 setTimeout(async () => {
                   const updated = state.tasks.find(x => x.id === t.id);
                   if (updated) await showRouteForTask(updated);
                 }, 600);
               }, "accept"));
             } else if (t.status === "accepted") {
-              // Информация о маршруте
               const routeInfo = el("div", undefined, "route-info");
               routeInfo.innerHTML = `<strong>🧭 Навигация активна</strong><br>Следуйте по бирюзовой линии на карте`;
               row.append(routeInfo);
-              
               row.append(btn("🗺️ Показать маршрут", async () => {
                 await showRouteForTask(t);
               }));
@@ -601,8 +665,6 @@
               }, "primary"));
             }
           }
-          
-          // Кнопка для автора
           if (t.status === "done" && t.owner === state.me.id) {
             row.append(btn("Подтвердить и убрать", async () => {
               if (!confirm("Проверить выполнение? Метка исчезнет.")) return;
@@ -631,25 +693,20 @@
       for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
         if (p.lat !== null) add("person", p);
       }
-      
       for (const [key, entry] of markers) {
         if (!groups.has(key)) {
           entry.marker.remove();
           markers.delete(key);
         }
       }
-      
       for (const [key, items] of groups) {
         const sig = JSON.stringify(items);
         const old = markers.get(key);
         if (old?.sig === sig) continue;
-        
         const opened = old?.marker.isPopupOpen();
         old?.marker.remove();
-        
         const first = items[0], data = first.data;
         const tasks = items.filter(i => i.kind === "task");
-        
         let cls = "reach", glyph = "📍";
         if (tasks.length) {
           const firstTask = first.data;
@@ -667,12 +724,9 @@
           cls = data.id === state.me.id ? "self" : "friend";
           glyph = data.id === state.me.id ? "Я" : "●";
         }
-        
         if (items.length > 1) glyph = String(items.length);
-        
         const title = items.length > 1 ? `Объектов: ${items.length}`
           : first.kind === "task" ? first.data.title : data.name;
-          
         const marker = L.marker([data.lat, data.lng], {
           icon: L.divIcon({
             className: "marker " + cls, html: glyph,
@@ -680,21 +734,16 @@
           }),
           title, alt: title, riseOnHover: true
         }).addTo(map).bindPopup(() => popup(items));
-        
         markers.set(key, { sig, marker });
         if (opened) marker.openPopup();
       }
-      
       const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
       $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
       $("account").textContent = state.me ? "Профиль" : "Войти";
       $("who").textContent = state.me ? state.me.name : "Гость";
-      
       $("newTask").hidden = !state.me;
       $("addFriend").hidden = !state.me;
       $("friendsBtn").hidden = !state.me;
-      
-      // Блокируем кнопку если есть принятое задание
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) {
         $("newTask").disabled = true;
