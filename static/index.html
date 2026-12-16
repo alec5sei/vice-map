@@ -314,7 +314,7 @@
   <script>
     const $ = id => document.getElementById(id);
     const box = $("box");
-    const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19, worldCopyJump: true }).setView([55.75, 37.61], 10);
+    const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([55.75, 37.61], 10);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     
     // РАДАР (мини-карта)
