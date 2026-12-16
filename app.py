@@ -31,13 +31,18 @@ else:
 def db():
     if "db" not in g:
         if USE_POSTGRES:
-            g.db = psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+            # Добавляем sslmode=require для Railway
+            db_url = DATABASE_URL
+            if "?sslmode=" not in db_url and "&sslmode=" not in db_url:
+                separator = "&" if "?" in db_url else "?"
+                db_url = db_url + separator + "sslmode=require"
+            g.db = psycopg2.connect(db_url, cursor_factory=RealDictCursor)
         else:
             conn = sqlite3.connect(ROOT / "vice.db", timeout=10)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA foreign_keys = ON")
-            g.db = conn  # Сохраняем соединение в g.db
-    return g.db  # <--- ИСПРАВЛЕНО: возвращаем g.db, а не g
+            g.db = conn
+    return g.db
 
 @app.teardown_appcontext
 def close_db(error):
