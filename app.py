@@ -57,7 +57,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS users (
                 id SERIAL PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER,
-                hearts INTEGER NOT NULL DEFAULT 10
+                hearts INTEGER NOT NULL DEFAULT 0
             )
         """)
         cur.execute("""
@@ -72,48 +72,38 @@ def init_db():
                 id SERIAL PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
                 assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach',
                 title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1,
+                reward TEXT NOT NULL DEFAULT '',
                 lat REAL NOT NULL, lng REAL NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0
             )
         """)
-        # Миграции
         try:
-            cur.execute("ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 10")
+            cur.execute("ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0")
             conn.commit()
         except Exception:
-            pass
+            conn.rollback()
         try:
             cur.execute("ALTER TABLE tasks ADD COLUMN hearts INTEGER NOT NULL DEFAULT 1")
             conn.commit()
         except Exception:
-            pass
+            conn.rollback()
         try:
             cur.execute("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
             conn.commit()
         except Exception:
-            pass
+            conn.rollback()
+        try:
+            cur.execute("ALTER TABLE tasks ADD COLUMN reward TEXT NOT NULL DEFAULT ''")
+            conn.commit()
+        except Exception:
+            conn.rollback()
         cur.close()
     else:
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 10);
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
-            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
         """)
-        try:
-            conn.execute("ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 10")
-            conn.commit()
-        except Exception:
-            pass
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN hearts INTEGER NOT NULL DEFAULT 1")
-            conn.commit()
-        except Exception:
-            pass
-        try:
-            conn.execute("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
-            conn.commit()
-        except Exception:
-            pass
 
 with app.app_context():
     init_db()
@@ -388,8 +378,9 @@ def create_task():
     if type(hearts) is not int or not 1 <= hearts <= 5:
         abort(400, "Выберите от 1 до 5 сердечек.")
     lat, lng = coordinates()
+    reward_str = "❤️" * hearts
     conn = db()
-        if USE_POSTGRES:
+    if USE_POSTGRES:
         cur = conn.cursor()
         cur.execute("""
             SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1
@@ -399,9 +390,9 @@ def create_task():
             cur.close()
             abort(403, "Только для друзей.")
         cur.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,'pending')
-        """, (uid, assignee, task_type, title, hearts, lat, lng))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
         conn.commit()
         cur.close()
     else:
@@ -411,9 +402,9 @@ def create_task():
         if not friend:
             abort(403, "Только для друзей.")
         conn.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
-            VALUES(?,?,?,?,?,?,?,'pending')
-        """, (uid, assignee, task_type, title, hearts, lat, lng))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+            VALUES(?,?,?,?,?,?,?,?,'pending')
+        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
         conn.commit()
     return jsonify(ok=True)
 
@@ -498,7 +489,7 @@ def complete_task(task_id):
 @auth
 def remove_task(task_id):
     conn = db()
-        if USE_POSTGRES:
+    if USE_POSTGRES:
         cur = conn.cursor()
         cur.execute("SELECT hearts, assignee FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
         task = cur.fetchone()
@@ -513,7 +504,7 @@ def remove_task(task_id):
             cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, assignee_id))
         conn.commit()
         cur.close()
-        else:
+    else:
         cur = conn.execute("SELECT hearts, assignee FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
         task = cur.fetchone()
         if not task:
