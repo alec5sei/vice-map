@@ -70,18 +70,28 @@ def init_db():
             CREATE TABLE IF NOT EXISTS tasks (
                 id SERIAL PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
                 assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach',
-                title TEXT NOT NULL, reward TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, done INTEGER NOT NULL DEFAULT 0
+                title TEXT NOT NULL, reward TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0
             )
         """)
-        conn.commit()
+        # Миграция: добавляем поле status для существующих баз
+        try:
+            cur.execute("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+            conn.commit()
+        except Exception:
+            pass
         cur.close()
     else:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER);
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
-            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, reward TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, reward TEXT NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
         """)
-        conn.commit()
+        try:
+            conn.execute("ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'")
+            conn.commit()
+        except Exception:
+            pass
 
 with app.app_context():
     init_db()
@@ -149,7 +159,6 @@ def register():
                 "INSERT INTO users(name,name_key,password_hash) VALUES(%s,%s,%s) RETURNING id",
                 (name, name.casefold(), generate_password_hash(password)),
             )
-            # ИСПРАВЛЕНО: RealDictCursor возвращает словарь, а не кортеж
             row = cur.fetchone()
             uid = row['id']
             conn.commit()
@@ -203,7 +212,6 @@ def state():
         cur = conn.cursor()
         cur.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
-        # ИСПРАВЛЕНО: проверка на None
         if me is None:
             cur.close()
             abort(401, "Пользователь не найден.")
@@ -372,17 +380,72 @@ def create_task():
     if USE_POSTGRES:
         cur = conn.cursor()
         cur.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng)
-            VALUES(%s,%s,%s,%s,%s,%s,%s)
+            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng,status)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,'pending')
         """, (uid, assignee, task_type, title, reward, lat, lng))
         conn.commit()
         cur.close()
     else:
         conn.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng)
-            VALUES(?,?,?,?,?,?,?)
+            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng,status)
+            VALUES(?,?,?,?,?,?,?,'pending')
         """, (uid, assignee, task_type, title, reward, lat, lng))
         conn.commit()
+    return jsonify(ok=True)
+
+@app.post("/api/tasks/<int:task_id>/accept")
+@auth
+def accept_task(task_id):
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT status FROM tasks WHERE id=%s AND assignee=%s", (task_id, uid))
+        task = cur.fetchone()
+        if not task:
+            cur.close()
+            abort(404, "Задание не найдено")
+        if task["status"] != "pending":
+            cur.close()
+            abort(400, "Задание уже принято или выполнено")
+        cur.execute("SELECT id FROM tasks WHERE assignee=%s AND status='accepted'", (uid,))
+        if cur.fetchone():
+            cur.close()
+            abort(400, "У вас уже есть принятое задание. Завершите или откажитесь от него.")
+        cur.execute("UPDATE tasks SET status='accepted' WHERE id=%s", (task_id,))
+        conn.commit()
+        cur.close()
+    else:
+        cur = conn.execute("SELECT status FROM tasks WHERE id=? AND assignee=?", (task_id, uid))
+        task = cur.fetchone()
+        if not task:
+            abort(404, "Задание не найдено")
+        if task["status"] != "pending":
+            abort(400, "Задание уже принято или выполнено")
+        active = conn.execute("SELECT id FROM tasks WHERE assignee=? AND status='accepted'", (uid,)).fetchone()
+        if active:
+            abort(400, "У вас уже есть принятое задание. Завершите или откажитесь от него.")
+        conn.execute("UPDATE tasks SET status='accepted' WHERE id=?", (task_id,))
+        conn.commit()
+    return jsonify(ok=True)
+
+@app.post("/api/tasks/<int:task_id>/decline")
+@auth
+def decline_task(task_id):
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("UPDATE tasks SET status='pending' WHERE id=%s AND assignee=%s AND status='accepted'", (task_id, uid))
+        count = cur.rowcount
+        conn.commit()
+        cur.close()
+    else:
+        cur = conn.execute("UPDATE tasks SET status='pending' WHERE id=? AND assignee=? AND status='accepted'", (task_id, uid))
+        count = cur.rowcount
+        conn.commit()
+    if not count:
+        abort(400, "Не удалось отказаться")
     return jsonify(ok=True)
 
 @app.post("/api/tasks/<int:task_id>/done")
@@ -392,14 +455,14 @@ def complete_task(task_id):
     if USE_POSTGRES:
         cur = conn.cursor()
         cur.execute("""
-            UPDATE tasks SET done=1 WHERE id=%s AND assignee=%s AND done=0
+            UPDATE tasks SET status='done', done=1 WHERE id=%s AND assignee=%s AND status='accepted'
         """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()
         cur.close()
     else:
         cur = conn.execute("""
-            UPDATE tasks SET done=1 WHERE id=? AND assignee=? AND done=0
+            UPDATE tasks SET status='done', done=1 WHERE id=? AND assignee=? AND status='accepted'
         """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()

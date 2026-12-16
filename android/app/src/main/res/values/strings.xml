@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">World Missions</string>
+    <string name="title_activity_main">World Missions</string>
+    <string name="package_name">com.worldmissions.app</string>
+    <string name="custom_url_scheme">com.worldmissions.app</string>
+</resources>

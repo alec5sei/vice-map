@@ -1,0 +1,12 @@
+{
+  "appId": "com.worldmissions.app",
+  "appName": "World Missions",
+  "webDir": "static",
+  "server": {
+    "url": "https://web-production-c5934f65.up.railway.app/",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
