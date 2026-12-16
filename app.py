@@ -31,7 +31,6 @@ else:
 def db():
     if "db" not in g:
         if USE_POSTGRES:
-            # ДОБАВЛЯЕМ SSL В URL
             db_url = DATABASE_URL
             if "?sslmode=" not in db_url and "&sslmode=" not in db_url:
                 separator = "&" if "?" in db_url else "?"
@@ -146,12 +145,20 @@ def register():
         conn = db()
         if USE_POSTGRES:
             cur = conn.cursor()
-            cur.execute("INSERT INTO users(name,name_key,password_hash) VALUES(%s,%s,%s) RETURNING id", (name, name.casefold(), generate_password_hash(password)))
-            uid = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO users(name,name_key,password_hash) VALUES(%s,%s,%s) RETURNING id",
+                (name, name.casefold(), generate_password_hash(password)),
+            )
+            # ИСПРАВЛЕНО: RealDictCursor возвращает словарь, а не кортеж
+            row = cur.fetchone()
+            uid = row['id']
             conn.commit()
             cur.close()
         else:
-            cur = conn.execute("INSERT INTO users(name,name_key,password_hash) VALUES(?,?,?)", (name, name.casefold(), generate_password_hash(password)))
+            cur = conn.execute(
+                "INSERT INTO users(name,name_key,password_hash) VALUES(?,?,?)",
+                (name, name.casefold(), generate_password_hash(password)),
+            )
             uid = cur.lastrowid
             conn.commit()
     except Exception as e:
@@ -173,7 +180,9 @@ def login():
         user = cur.fetchone()
         cur.close()
     else:
-        user = conn.execute("SELECT * FROM users WHERE name_key=?", (name.casefold(),)).fetchone()
+        user = conn.execute(
+            "SELECT * FROM users WHERE name_key=?", (name.casefold(),)
+        ).fetchone()
     if not user or not check_password_hash(user["password_hash"], password):
         abort(401, "Неверный ник или пароль.")
     session.clear()
@@ -194,7 +203,10 @@ def state():
         cur = conn.cursor()
         cur.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
-        # ИСПРАВЛЕНО: f.accepted = 1 вместо f.accepted
+        # ИСПРАВЛЕНО: проверка на None
+        if me is None:
+            cur.close()
+            abort(401, "Пользователь не найден.")
         cur.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -217,7 +229,11 @@ def state():
         tasks = cur.fetchall()
         cur.close()
     else:
-        me = conn.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=?", (uid,)).fetchone()
+        me = conn.execute(
+            "SELECT id,name,lat,lng,located_at FROM users WHERE id=?", (uid,)
+        ).fetchone()
+        if me is None:
+            abort(401, "Пользователь не найден.")
         links = conn.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -236,7 +252,11 @@ def state():
             WHERE t.owner=? OR t.assignee=?
             ORDER BY t.id DESC
         """, (uid, uid)).fetchall()
-    return jsonify(me=dict(me), links=[dict(r) for r in links], tasks=[dict(r) for r in tasks])
+    return jsonify(
+        me=dict(me),
+        links=[dict(r) for r in links],
+        tasks=[dict(r) for r in tasks],
+    )
 
 @app.post("/api/friends")
 @auth
@@ -250,7 +270,9 @@ def add_friend():
         other = cur.fetchone()
         cur.close()
     else:
-        other = conn.execute("SELECT id FROM users WHERE name_key=?", (name.casefold(),)).fetchone()
+        other = conn.execute(
+            "SELECT id FROM users WHERE name_key=?", (name.casefold(),)
+        ).fetchone()
     if not other or other["id"] == uid:
         abort(400, "Игрок не найден или это вы.")
     a, b = pair(uid, other["id"])
@@ -258,11 +280,15 @@ def add_friend():
         conn = db()
         if USE_POSTGRES:
             cur = conn.cursor()
-            cur.execute("INSERT INTO friendships(a,b,sender) VALUES(%s,%s,%s)", (a, b, uid))
+            cur.execute(
+                "INSERT INTO friendships(a,b,sender) VALUES(%s,%s,%s)", (a, b, uid)
+            )
             conn.commit()
             cur.close()
         else:
-            conn.execute("INSERT INTO friendships(a,b,sender) VALUES(?,?,?)", (a, b, uid))
+            conn.execute(
+                "INSERT INTO friendships(a,b,sender) VALUES(?,?,?)", (a, b, uid)
+            )
             conn.commit()
     except Exception as e:
         if "unique" in str(e).lower() or "duplicate" in str(e).lower():
@@ -277,12 +303,18 @@ def accept_friend(other):
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("UPDATE friendships SET accepted=1 WHERE a=%s AND b=%s AND sender=%s AND accepted=0", (*pair(uid, other), other))
+        cur.execute("""
+            UPDATE friendships SET accepted=1
+            WHERE a=%s AND b=%s AND sender=%s AND accepted=0
+        """, (*pair(uid, other), other))
         count = cur.rowcount
         conn.commit()
         cur.close()
     else:
-        cur = conn.execute("UPDATE friendships SET accepted=1 WHERE a=? AND b=? AND sender=? AND accepted=0", (*pair(uid, other), other))
+        cur = conn.execute("""
+            UPDATE friendships SET accepted=1
+            WHERE a=? AND b=? AND sender=? AND accepted=0
+        """, (*pair(uid, other), other))
         count = cur.rowcount
         conn.commit()
     if not count:
@@ -297,11 +329,15 @@ def location():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("UPDATE users SET lat=%s,lng=%s,located_at=%s WHERE id=%s", values)
+        cur.execute(
+            "UPDATE users SET lat=%s,lng=%s,located_at=%s WHERE id=%s", values
+        )
         conn.commit()
         cur.close()
     else:
-        conn.execute("UPDATE users SET lat=?,lng=?,located_at=? WHERE id=?", values)
+        conn.execute(
+            "UPDATE users SET lat=?,lng=?,located_at=? WHERE id=?", values
+        )
         conn.commit()
     return jsonify(ok=True)
 
@@ -321,21 +357,31 @@ def create_task():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1", pair(uid, assignee))
+        cur.execute("""
+            SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1
+        """, pair(uid, assignee))
         friend = cur.fetchone()
         cur.close()
     else:
-        friend = conn.execute("SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1", pair(uid, assignee)).fetchone()
+        friend = conn.execute("""
+            SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1
+        """, pair(uid, assignee)).fetchone()
     if not friend:
         abort(403, "Только для друзей.")
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng) VALUES(%s,%s,%s,%s,%s,%s,%s)", (uid, assignee, task_type, title, reward, lat, lng))
+        cur.execute("""
+            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng)
+            VALUES(%s,%s,%s,%s,%s,%s,%s)
+        """, (uid, assignee, task_type, title, reward, lat, lng))
         conn.commit()
         cur.close()
     else:
-        conn.execute("INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng) VALUES(?,?,?,?,?,?,?)", (uid, assignee, task_type, title, reward, lat, lng))
+        conn.execute("""
+            INSERT INTO tasks(owner,assignee,type,title,reward,lat,lng)
+            VALUES(?,?,?,?,?,?,?)
+        """, (uid, assignee, task_type, title, reward, lat, lng))
         conn.commit()
     return jsonify(ok=True)
 
@@ -345,12 +391,16 @@ def complete_task(task_id):
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("UPDATE tasks SET done=1 WHERE id=%s AND assignee=%s AND done=0", (task_id, session["uid"]))
+        cur.execute("""
+            UPDATE tasks SET done=1 WHERE id=%s AND assignee=%s AND done=0
+        """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()
         cur.close()
     else:
-        cur = conn.execute("UPDATE tasks SET done=1 WHERE id=? AND assignee=? AND done=0", (task_id, session["uid"]))
+        cur = conn.execute("""
+            UPDATE tasks SET done=1 WHERE id=? AND assignee=? AND done=0
+        """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()
     if not count:
@@ -363,12 +413,16 @@ def remove_task(task_id):
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("DELETE FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
+        cur.execute("""
+            DELETE FROM tasks WHERE id=%s AND owner=%s AND done=1
+        """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()
         cur.close()
     else:
-        cur = conn.execute("DELETE FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
+        cur = conn.execute("""
+            DELETE FROM tasks WHERE id=? AND owner=? AND done=1
+        """, (task_id, session["uid"]))
         count = cur.rowcount
         conn.commit()
     if not count:
