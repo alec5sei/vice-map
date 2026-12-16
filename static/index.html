@@ -906,7 +906,8 @@
         if (items.length > 1) glyph = String(items.length);
         const title = items.length > 1 ? `Объектов: ${items.length}`
           : first.kind === "task" ? first.data.title : data.name;
-        const marker = L.marker([data.lat, data.lng], {
+        const normLng = ((data.lng + 180) % 360 + 360) % 360 - 180;
+	const marker = L.marker([data.lat, normLng], {
           icon: L.divIcon({
             className: "marker " + cls, html: glyph,
             iconSize: [40, 40], iconAnchor: [20, 20]
