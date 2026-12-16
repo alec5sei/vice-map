@@ -118,13 +118,11 @@
     #pick { bottom: 35px; }
     [hidden] { display: none !important; }
     
-    /* НЕОНОВЫЕ МАРКЕРЫ */
-        /* МАРКЕРЫ — двухслойная структура для избежания конфликтов с Leaflet */
+        /* МАРКЕРЫ — БЕЗ CSS-АНИМАЦИЙ! */
     .marker {
       display: grid; place-items: center;
       border-radius: 50%;
       width: 40px; height: 40px;
-      /* Никаких анимаций и box-shadow на внешнем слое! */
     }
     .marker-inner {
       display: grid; place-items: center;
@@ -157,26 +155,15 @@
     .marker.self .marker-inner { 
       background: var(--neon-pink); color: #fff;
       box-shadow: 0 0 15px var(--neon-pink), 0 0 30px var(--neon-pink);
-      animation: pulse-self 2s infinite;
     }
+    /* Принятое задание — БЕЗ анимации! Анимация будет через L.circleMarker */
     .marker.accepted .marker-inner {
       background: var(--neon-green);
-      box-shadow: 0 0 20px var(--neon-green), 0 0 40px var(--neon-green);
-      animation: pulse-accepted 1.5s infinite;
+      box-shadow: 0 0 15px var(--neon-green), 0 0 30px var(--neon-green);
     }
     .marker.done .marker-inner {
       background: #888;
       box-shadow: 0 0 10px #888;
-    }
-    @keyframes pulse-self {
-      0% { box-shadow: 0 0 0 0 rgba(255, 45, 149, 0.8); }
-      70% { box-shadow: 0 0 0 15px rgba(255, 45, 149, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(255, 45, 149, 0); }
-    }
-    @keyframes pulse-accepted {
-      0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.8); }
-      50% { box-shadow: 0 0 25px var(--neon-green), 0 0 50px var(--neon-green); }
-      100% { box-shadow: 0 0 0 20px rgba(57, 255, 20, 0); }
     }
     
     .type-grid {
@@ -375,6 +362,9 @@
     const markers = new Map();
     let currentRouteLayer = null;
     let currentRouteTaskId = null;
+    let pulseCircles = new Map(); // Пульсирующие круги для принятых заданий
+    let pulseAnimFrame = null;    // ID анимации
+
 
     // ===== ЗВУКОВЫЕ ЭФФЕКТЫ (Web Audio API) =====
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -788,7 +778,66 @@
         notice("Ошибка маршрута: " + e.message);
       }
     }
-
+    // ===== ПУЛЬСАЦИЯ ЧЕРЕЗ JS (не CSS!) =====
+    function startPulseForTask(taskId, lat, lng) {
+      // Удаляем старый круг если есть
+      if (pulseCircles.has(taskId)) {
+        map.removeLayer(pulseCircles.get(taskId));
+        pulseCircles.delete(taskId);
+      }
+      // Создаём новый пульсирующий круг
+      const circle = L.circleMarker([lat, lng], {
+        radius: 20,
+        color: "#39ff14",
+        fillColor: "#39ff14",
+        fillOpacity: 0.3,
+        weight: 2,
+        opacity: 0.8
+      }).addTo(map);
+      pulseCircles.set(taskId, circle);
+      
+      // Запускаем анимацию если ещё не запущена
+      if (!pulseAnimFrame) {
+        let growing = true;
+        let radius = 20;
+        function animate() {
+          if (growing) {
+            radius += 0.5;
+            if (radius >= 35) growing = false;
+          } else {
+            radius -= 0.5;
+            if (radius <= 20) growing = true;
+          }
+          pulseCircles.forEach(c => {
+            c.setRadius(radius);
+            c.setStyle({ fillOpacity: 0.3 - (radius - 20) * 0.02 });
+          });
+          pulseAnimFrame = requestAnimationFrame(animate);
+        }
+        pulseAnimFrame = requestAnimationFrame(animate);
+      }
+    }
+    
+    function stopPulseForTask(taskId) {
+      if (pulseCircles.has(taskId)) {
+        map.removeLayer(pulseCircles.get(taskId));
+        pulseCircles.delete(taskId);
+      }
+      // Если кругов не осталось — останавливаем анимацию
+      if (pulseCircles.size === 0 && pulseAnimFrame) {
+        cancelAnimationFrame(pulseAnimFrame);
+        pulseAnimFrame = null;
+      }
+    }
+    
+    function clearAllPulses() {
+      pulseCircles.forEach(c => map.removeLayer(c));
+      pulseCircles.clear();
+      if (pulseAnimFrame) {
+        cancelAnimationFrame(pulseAnimFrame);
+        pulseAnimFrame = null;
+      }
+    }
     function popup(items) {
       const root = el("div");
       for (const item of items) {
@@ -870,143 +919,158 @@
       return `${p.lat.toFixed(6)}:${p.lng.toFixed(6)}`;
     }
     
-    function draw() {
-  const groups = new Map();
-  function add(kind, data) {
-    const key = pointKey(data);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ kind, data });
-  }
-  for (const t of state.tasks) add("task", t);
-  for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
-    if (p.lat !== null) add("person", p);
-  }
-  
-  // Удаляем маркеры, которых больше нет
-  for (const [key, entry] of markers) {
-    if (!groups.has(key)) {
-      entry.marker.remove();
-      markers.delete(key);
-    }
-  }
-  
-  for (const [key, items] of groups) {
-    const first = items[0], data = first.data;
-    const tasks = items.filter(i => i.kind === "task");
-    
-    // Определяем класс и глиф маркера
-    let cls = "reach", glyph = "📍";
-    if (tasks.length) {
-      const firstTask = first.data;
-      if (firstTask.status === "done") {
-        cls = "done";
-        glyph = "✓";
-      } else if (firstTask.status === "accepted") {
-        cls = "accepted";
-        glyph = "▶";
+        function draw() {
+      const groups = new Map();
+      function add(kind, data) {
+        const key = pointKey(data);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push({ kind, data });
+      }
+      for (const t of state.tasks) add("task", t);
+      for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
+        if (p.lat !== null) add("person", p);
+      }
+      
+      // Удаляем маркеры, которых больше нет
+      for (const [key, entry] of markers) {
+        if (!groups.has(key)) {
+          entry.marker.remove();
+          markers.delete(key);
+        }
+      }
+      
+      // Собираем ID принятых заданий для пульсации
+      const acceptedTaskIds = new Set();
+      
+      for (const [key, items] of groups) {
+        const first = items[0], data = first.data;
+        const tasks = items.filter(i => i.kind === "task");
+        
+        let cls = "reach", glyph = "📍";
+        if (tasks.length) {
+          const firstTask = first.data;
+          if (firstTask.status === "done") {
+            cls = "done";
+            glyph = "✓";
+          } else if (firstTask.status === "accepted") {
+            cls = "accepted";
+            glyph = "▶";
+            acceptedTaskIds.add(firstTask.id);
+          } else {
+            cls = firstTask.type || "reach";
+            glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
+          }
+        } else {
+          cls = data.id === state.me.id ? "self" : "friend";
+          glyph = data.id === state.me.id ? "Я" : "●";
+        }
+        
+        if (items.length > 1) glyph = String(items.length);
+        
+        const title = items.length > 1 ? `Объектов: ${items.length}`
+          : first.kind === "task" ? first.data.title : data.name;
+        
+        const existing = markers.get(key);
+        
+        if (existing && existing.cls === cls && existing.glyph === glyph) {
+          existing.marker.setLatLng([data.lat, data.lng]);
+          existing.marker.setPopupContent(() => popup(items));
+          existing.data = data;
+        } else {
+          if (existing) existing.marker.remove();
+          
+          const marker = L.marker([data.lat, data.lng], {
+            icon: L.divIcon({
+              className: "marker " + cls, 
+              html: `<div class="marker-inner">${glyph}</div>`,
+              iconSize: [40, 40], iconAnchor: [20, 20]
+            }),
+            title, alt: title, riseOnHover: true
+          }).addTo(map).bindPopup(() => popup(items));
+          
+          markers.set(key, { marker, cls, glyph, data });
+        }
+      }
+      
+      // Обновляем пульсирующие круги
+      // Удаляем круги для заданий, которые больше не приняты
+      pulseCircles.forEach((circle, taskId) => {
+        if (!acceptedTaskIds.has(taskId)) {
+          map.removeLayer(circle);
+          pulseCircles.delete(taskId);
+        }
+      });
+      // Добавляем круги для новых принятых заданий
+      for (const t of state.tasks) {
+        if (t.status === "accepted" && !pulseCircles.has(t.id)) {
+          startPulseForTask(t.id, t.lat, t.lng);
+        }
+      }
+      // Останавливаем анимацию если нет принятых заданий
+      if (acceptedTaskIds.size === 0 && pulseAnimFrame) {
+        cancelAnimationFrame(pulseAnimFrame);
+        pulseAnimFrame = null;
+      }
+      
+      // Радар (без изменений)
+      radarMarkers.forEach((m, key) => {
+        if (!groups.has(key)) {
+          radarMap.removeLayer(m);
+          radarMarkers.delete(key);
+        }
+      });
+      for (const [key, items] of groups) {
+        if (radarMarkers.has(key)) continue;
+        const first = items[0], data = first.data;
+        const tasks = items.filter(i => i.kind === "task");
+        let cls = "reach", glyph = "📍";
+        if (tasks.length) {
+          const ft = first.data;
+          if (ft.status === "done") { cls = "done"; glyph = "✓"; }
+          else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
+          else {
+            cls = ft.type || "reach";
+            glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍";
+          }
+        } else {
+          cls = data.id === state.me.id ? "self" : "friend";
+          glyph = data.id === state.me.id ? "Я" : "●";
+        }
+        const m = L.marker([data.lat, data.lng], {
+          icon: L.divIcon({
+            className: "marker " + cls, 
+            html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`,
+            iconSize: [24, 24], iconAnchor: [12, 12]
+          })
+        }).addTo(radarMap);
+        radarMarkers.set(key, m);
+      }
+      if (state.me && state.me.lat !== null) {
+        radarMap.setView([state.me.lat, state.me.lng], 15);
+      }
+      
+      const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
+      $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
+      $("account").textContent = state.me ? "Профиль" : "Войти";
+      $("who").textContent = state.me ? state.me.name : "Гость";
+      if (state.me) {
+        $("hearts-display").hidden = false;
+        $("hearts-display").textContent = "❤️ " + state.me.hearts;
       } else {
-        cls = firstTask.type || "reach";
-        glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
+        $("hearts-display").hidden = true;
       }
-    } else {
-      cls = data.id === state.me.id ? "self" : "friend";
-      glyph = data.id === state.me.id ? "Я" : "●";
-    }
-    
-    if (items.length > 1) glyph = String(items.length);
-    
-    const title = items.length > 1 ? `Объектов: ${items.length}`
-      : first.kind === "task" ? first.data.title : data.name;
-    
-    // Нормализуем долготу (важно для worldCopyJump)
-    const normLng = ((data.lng + 180) % 360 + 360) % 360 - 180;
-    const normLat = data.lat;
-    
-    // Проверяем, существует ли уже маркер
-    const existing = markers.get(key);
-    
-    if (existing && existing.cls === cls && existing.glyph === glyph) {
-      // Маркер уже есть и выглядит так же — просто обновляем позицию (не пересоздаём!)
-      existing.marker.setLatLng([normLat, normLng]);
-      existing.marker.setPopupContent(() => popup(items));
-      existing.data = data;
-    } else {
-      // Удаляем старый маркер если есть
-      if (existing) existing.marker.remove();
-      
-      // Создаём новый маркер
-      const marker = L.marker([normLat, normLng], {
-  icon: L.divIcon({
-    className: "marker " + cls, 
-    html: `<div class="marker-inner">${glyph}</div>`,
-    iconSize: [40, 40], iconAnchor: [20, 20]
-  }),
-  title, alt: title, riseOnHover: true
-}).addTo(map).bindPopup(() => popup(items));
-      
-      markers.set(key, { marker, cls, glyph, data });
-    }
-  }
-  
-  // Обновляем радар
-  radarMarkers.forEach((m, key) => {
-    if (!groups.has(key)) {
-      radarMap.removeLayer(m);
-      radarMarkers.delete(key);
-    }
-  });
-  for (const [key, items] of groups) {
-    if (radarMarkers.has(key)) continue;
-    const first = items[0], data = first.data;
-    const tasks = items.filter(i => i.kind === "task");
-    let cls = "reach", glyph = "📍";
-    if (tasks.length) {
-      const ft = first.data;
-      if (ft.status === "done") { cls = "done"; glyph = "✓"; }
-      else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
-      else {
-        cls = ft.type || "reach";
-        glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍";
+      $("newTask").hidden = !state.me;
+      $("addFriend").hidden = !state.me;
+      $("friendsBtn").hidden = !state.me;
+      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+      if (activeTask) {
+        $("newTask").disabled = true;
+        $("newTask").title = "Сначала завершите текущее задание";
+      } else {
+        $("newTask").disabled = false;
+        $("newTask").title = "";
       }
-    } else {
-      cls = data.id === state.me.id ? "self" : "friend";
-      glyph = data.id === state.me.id ? "Я" : "●";
     }
-    const m = L.marker([data.lat, data.lng], {
-  icon: L.divIcon({
-    className: "marker " + cls, 
-    html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`,
-    iconSize: [24, 24], iconAnchor: [12, 12]
-  })
-}).addTo(radarMap);
-    radarMarkers.set(key, m);
-  }
-  if (state.me && state.me.lat !== null) {
-    radarMap.setView([state.me.lat, state.me.lng], 15);
-  }
-  
-  const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
-  $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
-  $("account").textContent = state.me ? "Профиль" : "Войти";
-  $("who").textContent = state.me ? state.me.name : "Гость";
-  if (state.me) {
-    $("hearts-display").hidden = false;
-    $("hearts-display").textContent = "❤️ " + state.me.hearts;
-  } else {
-    $("hearts-display").hidden = true;
-  }
-  $("newTask").hidden = !state.me;
-  $("addFriend").hidden = !state.me;
-  $("friendsBtn").hidden = !state.me;
-  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-  if (activeTask) {
-    $("newTask").disabled = true;
-    $("newTask").title = "Сначала завершите текущее задание";
-  } else {
-    $("newTask").disabled = false;
-    $("newTask").title = "";
-  }
-}
     
     async function refresh() {
       const version = ++refreshVersion;
