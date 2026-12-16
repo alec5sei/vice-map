@@ -178,7 +178,7 @@ def register():
         if USE_POSTGRES:
             cur = conn.cursor()
             cur.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts) VALUES(%s,%s,%s,10) RETURNING id",
+                "INSERT INTO users(name,name_key,password_hash,hearts) VALUES(%s,%s,%s,0) RETURNING id",
                 (name, name.casefold(), generate_password_hash(password)),
             )
             row = cur.fetchone()
@@ -187,7 +187,7 @@ def register():
             cur.close()
         else:
             cur = conn.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts) VALUES(?,?,?,10)",
+                "INSERT INTO users(name,name_key,password_hash,hearts) VALUES(?,?,?,0)",
                 (name, name.casefold(), generate_password_hash(password)),
             )
             uid = cur.lastrowid
@@ -389,13 +389,8 @@ def create_task():
         abort(400, "Выберите от 1 до 5 сердечек.")
     lat, lng = coordinates()
     conn = db()
-    if USE_POSTGRES:
+        if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT hearts FROM users WHERE id=%s", (uid,))
-        me = cur.fetchone()
-        if not me or me["hearts"] < hearts:
-            cur.close()
-            abort(400, f"Недостаточно сердечек. У вас: {me['hearts'] if me else 0}")
         cur.execute("""
             SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1
         """, pair(uid, assignee))
@@ -403,29 +398,22 @@ def create_task():
         if not friend:
             cur.close()
             abort(403, "Только для друзей.")
-        reward_str = "❤️" * hearts
         cur.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
-        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
-        cur.execute("UPDATE users SET hearts=hearts-%s WHERE id=%s", (hearts, uid))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,'pending')
+        """, (uid, assignee, task_type, title, hearts, lat, lng))
         conn.commit()
         cur.close()
     else:
-        me = conn.execute("SELECT hearts FROM users WHERE id=?", (uid,)).fetchone()
-        if not me or me["hearts"] < hearts:
-            abort(400, f"Недостаточно сердечек. У вас: {me['hearts'] if me else 0}")
         friend = conn.execute("""
             SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1
         """, pair(uid, assignee)).fetchone()
         if not friend:
             abort(403, "Только для друзей.")
-        reward_str = "❤️" * hearts
         conn.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-            VALUES(?,?,?,?,?,?,?,?,'pending')
-        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
-        conn.execute("UPDATE users SET hearts=hearts-? WHERE id=?", (hearts, uid))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
+            VALUES(?,?,?,?,?,?,?,'pending')
+        """, (uid, assignee, task_type, title, hearts, lat, lng))
         conn.commit()
     return jsonify(ok=True)
 
@@ -510,30 +498,32 @@ def complete_task(task_id):
 @auth
 def remove_task(task_id):
     conn = db()
-    if USE_POSTGRES:
+        if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT hearts FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
+        cur.execute("SELECT hearts, assignee FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
         task = cur.fetchone()
         if not task:
             cur.close()
             abort(403, "Недоступно.")
         hearts = task["hearts"]
+        assignee_id = task["assignee"]
         cur.execute("DELETE FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
         count = cur.rowcount
-        if count:
-            cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, session["uid"]))
+        if count and hearts > 0:
+            cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, assignee_id))
         conn.commit()
         cur.close()
-    else:
-        cur = conn.execute("SELECT hearts FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
+        else:
+        cur = conn.execute("SELECT hearts, assignee FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
         task = cur.fetchone()
         if not task:
             abort(403, "Недоступно.")
         hearts = task["hearts"]
+        assignee_id = task["assignee"]
         cur = conn.execute("DELETE FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
         count = cur.rowcount
-        if count:
-            conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, session["uid"]))
+        if count and hearts > 0:
+            conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, assignee_id))
         conn.commit()
     if not count:
         abort(403, "Недоступно.")
