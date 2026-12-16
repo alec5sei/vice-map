@@ -194,14 +194,32 @@ def state():
         cur = conn.cursor()
         cur.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
-        cur.execute("SELECT u.id,u.name,f.accepted,f.sender, CASE WHEN f.accepted THEN u.lat END AS lat, CASE WHEN f.accepted THEN u.lng END AS lng, CASE WHEN f.accepted THEN u.located_at END AS located_at FROM friendships f JOIN users u ON u.id=CASE WHEN f.a=%s THEN f.b ELSE f.a END WHERE f.a=%s OR f.b=%s ORDER BY u.name", (uid, uid, uid))
+        cur.execute("""
+    SELECT u.id,u.name,f.accepted,f.sender,
+           CASE WHEN f.accepted THEN u.lat END AS lat,
+           CASE WHEN f.accepted THEN u.lng END AS lng,
+           CASE WHEN f.accepted THEN u.located_at END AS located_at
+    FROM friendships f
+    JOIN users u ON u.id=CASE WHEN f.a=%s THEN f.b ELSE f.a END
+    WHERE f.a=%s OR f.b=%s
+    ORDER BY u.name
+""", (uid, uid, uid))
         links = cur.fetchall()
         cur.execute("SELECT t.*,o.name AS owner_name,a.name AS assignee_name FROM tasks t JOIN users o ON o.id=t.owner JOIN users a ON a.id=t.assignee WHERE t.owner=%s OR t.assignee=%s ORDER BY t.id DESC", (uid, uid))
         tasks = cur.fetchall()
         cur.close()
     else:
         me = conn.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=?", (uid,)).fetchone()
-        links = conn.execute("SELECT u.id,u.name,f.accepted,f.sender, CASE WHEN f.accepted THEN u.lat END AS lat, CASE WHEN f.accepted THEN u.lng END AS lng, CASE WHEN f.accepted THEN u.located_at END AS located_at FROM friendships f JOIN users u ON u.id=CASE WHEN f.a=? THEN f.b ELSE f.a END WHERE f.a=? OR f.b=? ORDER BY u.name", (uid, uid, uid)).fetchall()
+        links = conn.execute("""
+            SELECT u.id,u.name,f.accepted,f.sender,
+                   CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
+                   CASE WHEN f.accepted = 1 THEN u.lng END AS lng,
+                   CASE WHEN f.accepted = 1 THEN u.located_at END AS located_at
+            FROM friendships f
+            JOIN users u ON u.id=CASE WHEN f.a=? THEN f.b ELSE f.a END
+            WHERE f.a=? OR f.b=?
+            ORDER BY u.name
+        """, (uid, uid, uid)).fetchall()
         tasks = conn.execute("SELECT t.*,o.name AS owner_name,a.name AS assignee_name FROM tasks t JOIN users o ON o.id=t.owner JOIN users a ON a.id=t.assignee WHERE t.owner=? OR t.assignee=? ORDER BY t.id DESC", (uid, uid)).fetchall()
     return jsonify(me=dict(me), links=[dict(r) for r in links], tasks=[dict(r) for r in tasks])
 
