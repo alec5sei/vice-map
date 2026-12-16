@@ -403,10 +403,11 @@ def create_task():
         if not friend:
             cur.close()
             abort(403, "Только для друзей.")
+        reward_str = "❤️" * hearts
         cur.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,'pending')
-        """, (uid, assignee, task_type, title, hearts, lat, lng))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
         cur.execute("UPDATE users SET hearts=hearts-%s WHERE id=%s", (hearts, uid))
         conn.commit()
         cur.close()
@@ -419,10 +420,11 @@ def create_task():
         """, pair(uid, assignee)).fetchone()
         if not friend:
             abort(403, "Только для друзей.")
+        reward_str = "❤️" * hearts
         conn.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,lat,lng,status)
-            VALUES(?,?,?,?,?,?,?,'pending')
-        """, (uid, assignee, task_type, title, hearts, lat, lng))
+            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+            VALUES(?,?,?,?,?,?,?,?,'pending')
+        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
         conn.execute("UPDATE users SET hearts=hearts-? WHERE id=?", (hearts, uid))
         conn.commit()
     return jsonify(ok=True)
