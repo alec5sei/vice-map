@@ -119,43 +119,52 @@
     [hidden] { display: none !important; }
     
     /* НЕОНОВЫЕ МАРКЕРЫ */
+        /* МАРКЕРЫ — двухслойная структура для избежания конфликтов с Leaflet */
     .marker {
-      display: grid; place-items: center; border: 2px solid #fff;
-      border-radius: 50%; font-size: 18px; color: #000;
-      width: 40px; height: 40px; font-weight: 900;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      width: 40px; height: 40px;
+      /* Никаких анимаций и box-shadow на внешнем слое! */
     }
-    .marker.delivery { 
+    .marker-inner {
+      display: grid; place-items: center;
+      width: 100%; height: 100%;
+      border-radius: 50%;
+      border: 2px solid white;
+      font-size: 18px; color: #181020;
+      font-weight: 900;
+    }
+    .marker.delivery .marker-inner { 
       background: var(--neon-orange); 
       box-shadow: 0 0 15px var(--neon-orange), 0 0 30px var(--neon-orange);
-      border-color: #fff;
     }
-    .marker.pickup { 
+    .marker.pickup .marker-inner { 
       background: var(--neon-mint); 
       box-shadow: 0 0 15px var(--neon-mint), 0 0 30px var(--neon-mint);
     }
-    .marker.reach { 
+    .marker.reach .marker-inner { 
       background: var(--neon-yellow); 
       box-shadow: 0 0 15px var(--neon-yellow), 0 0 30px var(--neon-yellow);
     }
-    .marker.talk { 
+    .marker.talk .marker-inner { 
       background: var(--neon-purple); color: #fff;
       box-shadow: 0 0 15px var(--neon-purple), 0 0 30px var(--neon-purple);
     }
-    .marker.friend { 
+    .marker.friend .marker-inner { 
       background: var(--neon-mint); 
       box-shadow: 0 0 15px var(--neon-mint), 0 0 30px var(--neon-mint);
     }
-    .marker.self { 
+    .marker.self .marker-inner { 
       background: var(--neon-pink); color: #fff;
       box-shadow: 0 0 15px var(--neon-pink), 0 0 30px var(--neon-pink);
       animation: pulse-self 2s infinite;
     }
-    .marker.accepted {
-  background: var(--neon-green);
-  box-shadow: 0 0 20px var(--neon-green), 0 0 40px var(--neon-green);
-  animation: pulse-accepted 1.5s infinite;
-}
-    .marker.done {
+    .marker.accepted .marker-inner {
+      background: var(--neon-green);
+      box-shadow: 0 0 20px var(--neon-green), 0 0 40px var(--neon-green);
+      animation: pulse-accepted 1.5s infinite;
+    }
+    .marker.done .marker-inner {
       background: #888;
       box-shadow: 0 0 10px #888;
     }
@@ -165,10 +174,10 @@
       100% { box-shadow: 0 0 0 0 rgba(255, 45, 149, 0); }
     }
     @keyframes pulse-accepted {
-  0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.8); }
-  50% { box-shadow: 0 0 25px var(--neon-green), 0 0 50px var(--neon-green); }
-  100% { box-shadow: 0 0 0 20px rgba(57, 255, 20, 0); }
-}
+      0% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.8); }
+      50% { box-shadow: 0 0 25px var(--neon-green), 0 0 50px var(--neon-green); }
+      100% { box-shadow: 0 0 0 20px rgba(57, 255, 20, 0); }
+    }
     
     .type-grid {
       display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0;
@@ -927,12 +936,13 @@
       
       // Создаём новый маркер
       const marker = L.marker([normLat, normLng], {
-        icon: L.divIcon({
-          className: "marker " + cls, html: glyph,
-          iconSize: [40, 40], iconAnchor: [20, 20]
-        }),
-        title, alt: title, riseOnHover: true
-      }).addTo(map).bindPopup(() => popup(items));
+  icon: L.divIcon({
+    className: "marker " + cls, 
+    html: `<div class="marker-inner">${glyph}</div>`,
+    iconSize: [40, 40], iconAnchor: [20, 20]
+  }),
+  title, alt: title, riseOnHover: true
+}).addTo(map).bindPopup(() => popup(items));
       
       markers.set(key, { marker, cls, glyph, data });
     }
@@ -963,11 +973,12 @@
       glyph = data.id === state.me.id ? "Я" : "●";
     }
     const m = L.marker([data.lat, data.lng], {
-      icon: L.divIcon({
-        className: "marker " + cls, html: glyph,
-        iconSize: [24, 24], iconAnchor: [12, 12]
-      })
-    }).addTo(radarMap);
+  icon: L.divIcon({
+    className: "marker " + cls, 
+    html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`,
+    iconSize: [24, 24], iconAnchor: [12, 12]
+  })
+}).addTo(radarMap);
     radarMarkers.set(key, m);
   }
   if (state.me && state.me.lat !== null) {
