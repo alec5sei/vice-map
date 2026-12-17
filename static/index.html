@@ -64,7 +64,18 @@
     .marker.partner .marker-inner { background: var(--neon-red); color: #fff; box-shadow: 0 0 20px var(--neon-red); }
     .marker.accepted .marker-inner { background: var(--neon-green); box-shadow: 0 0 20px var(--neon-green); }
     .marker.done .marker-inner { background: #888; box-shadow: 0 0 10px #888; }
-    .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+    .marker.date .marker-inner { 
+	  background: var(--neon-pink); 
+	  color: #fff;
+	  box-shadow: 0 0 20px var(--neon-pink), 0 0 40px var(--neon-pink);
+	  animation: pulse-date 2s infinite;
+	}
+	@keyframes pulse-date {
+	  0% { box-shadow: 0 0 0 0 rgba(255, 45, 149, 0.8); }
+	  70% { box-shadow: 0 0 0 15px rgba(255, 45, 149, 0); }
+	  100% { box-shadow: 0 0 0 0 rgba(255, 45, 149, 0); }
+	}
+	.type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
     .type-option { background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: 0.2s; }
     .type-option:hover { border-color: var(--neon-mint); }
     .type-option.selected { border-color: var(--neon-pink); background: rgba(255, 45, 149, 0.2); }
@@ -106,11 +117,12 @@
     <div id="partner-display" hidden></div>
     <div id="bonus-display" hidden></div>
     <div id="controls">
-      <button id="newTask" hidden>＋ Задание</button>
-      <button id="tasksListBtn" hidden>📋 Задания</button>
-      <button id="addFriend" hidden>Друг</button>
-      <button id="friendsBtn" hidden>Друзья</button>
-      <button id="account">Войти</button>
+	  <button id="newTask" hidden>＋ Задание</button>
+	  <button id="dateTask" hidden>🌹 Свидание</button>
+	  <button id="tasksListBtn" hidden>📋 Задания</button>
+	  <button id="addFriend" hidden>Друг</button>
+	  <button id="friendsBtn" hidden>Друзья</button>
+	  <button id="account">Войти</button>
     </div>
   </div>
   <div id="mapStyleSwitcher">
@@ -370,6 +382,22 @@
       })();
       c.append(partnerSection);
     }
+	function startDateTask() {
+	  // Проверяем что есть партнёр
+	  if (!state.partner) {
+		notice("⚠️ Нужно сначала связаться с партнёром!");
+		return;
+	  }
+	  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+	  if (activeTask) {
+		notice("⚠️ У вас уже есть принятое задание.");
+		return;
+	  }
+	  picking = true;
+	  map.closePopup();
+	  $("pick").hidden = false;
+	  map.getContainer().style.cursor = "crosshair";
+	}
     function startTask() {
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
@@ -377,50 +405,51 @@
       picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
     function taskPanel(lat, lng) {
-      const c = panel("Новая миссия");
-      c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
-      const typeGrid = el("div", undefined, "type-grid");
-      let selectedType = "reach";
-      const types = [
-        { id: "delivery", icon: "🚗", label: "Доставить" },
-        { id: "pickup", icon: "📦", label: "Забрать" },
-        { id: "reach", icon: "📍", label: "Дойти до точки" },
-        { id: "talk", icon: "🗣️", label: "Встретиться" }
-      ];
-      types.forEach(t => {
-        const opt = el("div", undefined, "type-option" + (t.id === selectedType ? " selected" : ""));
-        opt.innerHTML = '<span class="icon">' + t.icon + '</span><span class="label">' + t.label + '</span>';
-        opt.onclick = () => { typeGrid.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected")); opt.classList.add("selected"); selectedType = t.id; sounds.click(); };
-        typeGrid.append(opt);
-      });
-      c.append(el("label", "Тип задания"), typeGrid);
-      const title = field(c, "Описание задания"); title.placeholder = "Например: отвезти посылку на ул. Ленина";
-      const heartsLabel = el("label", "Награда исполнителю (❤️)");
-      const heartsSelector = el("div", undefined, "hearts-selector");
-      let selectedHearts = 1;
-      for (let i = 1; i <= 5; i++) {
-        const hb = el("button", "❤️".repeat(i), "heart-btn" + (i === 1 ? " selected" : ""));
-        hb.type = "button";
-        hb.onclick = () => { heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected")); hb.classList.add("selected"); selectedHearts = i; sounds.hearts(); };
-        heartsSelector.append(hb);
-      }
-      heartsLabel.append(heartsSelector); c.append(heartsLabel);
-      const label = el("label", "Исполнитель");
-      const select = el("select");
-      for (const p of state.links.filter(p => p.accepted)) { const option = el("option", p.name); option.value = p.id; select.append(option); }
-      label.append(select); c.append(label);
-      if (state.partner_nearby) {
-        const bonusNote = el("p", "✨ Бонус x1.5 активен (партнёр рядом)");
-        bonusNote.style.color = "var(--neon-yellow)";
-        bonusNote.style.fontWeight = "700";
-        c.append(bonusNote);
-      }
-      c.append(btn("Разместить метку", async () => {
-        if (!title.value.trim()) throw new Error("Введите описание задания");
-        await api("tasks", { type: selectedType, title: title.value, hearts: selectedHearts, assignee: Number(select.value), lat, lng });
-        box.close(); sounds.task(); await refresh(); notice("Задание создано!");
-      }, "primary"));
-    }
+	  const c = panel("Новая миссия");
+	  c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
+	  const typeGrid = el("div", undefined, "type-grid");
+	  let selectedType = "reach";
+	  const types = [
+		{ id: "delivery", icon: "🚗", label: "Доставить" },
+		{ id: "pickup", icon: "📦", label: "Забрать" },
+		{ id: "reach", icon: "📍", label: "Дойти до точки" },
+		{ id: "talk", icon: "🗣️", label: "Встретиться" },
+		{ id: "date", icon: "🌹", label: "Свидание" }
+	  ];
+	  types.forEach(t => {
+		const opt = el("div", undefined, "type-option" + (t.id === selectedType ? " selected" : ""));
+		opt.innerHTML = '<span class="icon">' + t.icon + '</span><span class="label">' + t.label + '</span>';
+		opt.onclick = () => { typeGrid.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected")); opt.classList.add("selected"); selectedType = t.id; sounds.click(); };
+		typeGrid.append(opt);
+	  });
+	  c.append(el("label", "Тип задания"), typeGrid);
+	  const title = field(c, "Описание задания"); title.placeholder = "Например: отвезти посылку на ул. Ленина";
+	  const heartsLabel = el("label", "Награда исполнителю (❤️)");
+	  const heartsSelector = el("div", undefined, "hearts-selector");
+	  let selectedHearts = 1;
+	  for (let i = 1; i <= 5; i++) {
+		const hb = el("button", "❤️".repeat(i), "heart-btn" + (i === 1 ? " selected" : ""));
+		hb.type = "button";
+		hb.onclick = () => { heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected")); hb.classList.add("selected"); selectedHearts = i; sounds.hearts(); };
+		heartsSelector.append(hb);
+	  }
+	  heartsLabel.append(heartsSelector); c.append(heartsLabel);
+	  const label = el("label", "Исполнитель");
+	  const select = el("select");
+	  for (const p of state.links.filter(p => p.accepted)) { const option = el("option", p.name); option.value = p.id; select.append(option); }
+	  label.append(select); c.append(label);
+	  if (state.partner_nearby) {
+		const bonusNote = el("p", "✨ Бонус x1.5 активен (партнёр рядом)");
+		bonusNote.style.color = "var(--neon-yellow)";
+		bonusNote.style.fontWeight = "700";
+		c.append(bonusNote);
+	  }
+	  c.append(btn("Разместить метку", async () => {
+		if (!title.value.trim()) throw new Error("Введите описание задания");
+		await api("tasks", { type: selectedType, title: title.value, hearts: selectedHearts, assignee: Number(select.value), lat, lng });
+		box.close(); sounds.task(); await refresh(); notice("Задание создано!");
+	  }, "primary"));
+	}
     map.on("click", e => {
       if (!picking) return;
       const pos = e.latlng.wrap();
@@ -577,14 +606,17 @@
         if (radarMarkers.has(key)) continue;
         const first = items[0], data = first.data;
         const tasks = items.filter(i => i.kind === "task");
-        let cls = "reach", glyph = "📍";
-        if (tasks.length) {
-          const ft = first.data;
-          if (ft.status === "done") { cls = "done"; glyph = "✓"; }
-          else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
-          else { cls = ft.type || "reach"; glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍"; }
-        } else if (first.kind === "partner") { cls = "partner"; glyph = "💖"; }
-        else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
+		let cls = "reach", glyph = "📍";
+		if (tasks.length) {
+		  const firstTask = first.data;
+		  if (firstTask.status === "done") { cls = "done"; glyph = "✓"; }
+		  else if (firstTask.status === "accepted") { cls = "accepted"; glyph = "▶"; }
+		  else if (firstTask.type === "date") { cls = "date"; glyph = "💝"; }
+		  else { cls = firstTask.type || "reach"; glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍"; }
+		} else {
+		  cls = data.id === state.me.id ? "self" : "friend";
+		  glyph = data.id === state.me.id ? "Я" : "●";
+		}
         const m = L.marker([data.lat, data.lng], {
           icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">' + glyph + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] })
         }).addTo(radarMap);
@@ -605,10 +637,11 @@
         if (!lastPartnerNearby) { sounds.partner(); notice("💖 Партнёр рядом! Бонус x1.5 активен!"); }
         lastPartnerNearby = true;
       } else { $("bonus-display").hidden = true; lastPartnerNearby = false; }
-      $("newTask").hidden = !state.me;
-      $("tasksListBtn").hidden = !state.me;
-      $("addFriend").hidden = !state.me;
-      $("friendsBtn").hidden = !state.me;
+		$("newTask").hidden = !state.me;
+		$("dateTask").hidden = !state.me || !state.partner;
+		$("tasksListBtn").hidden = !state.me;
+		$("addFriend").hidden = !state.me;
+		$("friendsBtn").hidden = !state.me;
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { $("newTask").disabled = true; $("newTask").title = "Сначала завершите текущее задание"; }
       else { $("newTask").disabled = false; $("newTask").title = ""; }
@@ -694,11 +727,12 @@
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
       }
     }
-    $("account").onclick = requireUser(accountPanel);
-    $("friendsBtn").onclick = requireUser(friendsPanel);
-    $("addFriend").onclick = requireUser(addFriendPanel);
-    $("newTask").onclick = requireUser(startTask);
-    $("tasksListBtn").onclick = requireUser(tasksListPanel);
+	$("account").onclick = requireUser(accountPanel);
+	$("friendsBtn").onclick = requireUser(friendsPanel);
+	$("addFriend").onclick = requireUser(addFriendPanel);
+	$("newTask").onclick = requireUser(startTask);
+	$("dateTask").onclick = requireUser(startDateTask);
+	$("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();
     setInterval(() => { if (state && !document.hidden) refresh(); }, 4000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
