@@ -442,10 +442,20 @@
 	  c.append(partnerLabel);
 	} else {
 	  // Для обычных заданий — список друзей
+	  if (selectedType === "date") {
+	  // Для свидания — показываем партнёра без возможности выбора
+	  const partnerLabel = el("label", "Исполнитель");
+	  const partnerBox = el("div", "💖 " + state.partner.name);
+	  partnerBox.style.cssText = "background: rgba(255,51,102,0.15); border: 2px solid var(--neon-red); border-radius: 8px; padding: 10px; color: var(--neon-red); font-weight: 700; text-align: center; font-size: 16px;";
+	  partnerLabel.append(partnerBox);
+	  c.append(partnerLabel);
+	} else {
+	  // Для обычных заданий — список друзей
 	  const label = el("label", "Исполнитель");
 	  const select = el("select");
 	  for (const p of state.links.filter(p => p.accepted)) { const option = el("option", p.name); option.value = p.id; select.append(option); }
 	  label.append(select); c.append(label);
+	}
 	}
 	  if (state.partner_nearby) {
 		const bonusNote = el("p", "✨ Бонус x1.5 активен (партнёр рядом)");
