@@ -843,15 +843,18 @@ def claim_event(event_id):
         if event["claimed_by"] and event["claimed_by"] != uid:
             cur.close()
             abort(400, "Событие уже забрано")
-        me = conn.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,)).fetchone()
-        if not me["lat"] or not me["lng"]:
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me or not me["lat"] or not me["lng"]:
             cur.close()
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
         if dist > 50:
             cur.close()
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        hearts = event["hearts"]
         cur.execute("UPDATE random_events SET claimed_by = %s WHERE id = %s", (uid, event_id))
+        cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
         conn.commit()
         cur.close()
     else:
@@ -863,14 +866,16 @@ def claim_event(event_id):
         if event["claimed_by"] and event["claimed_by"] != uid:
             abort(400, "Событие уже забрано")
         me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
-        if not me["lat"] or not me["lng"]:
+        if not me or not me["lat"] or not me["lng"]:
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
         if dist > 50:
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        hearts = event["hearts"]
         conn.execute("UPDATE random_events SET claimed_by = ? WHERE id = ?", (uid, event_id))
+        conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, uid))
         conn.commit()
-    return jsonify(ok=True, hearts=event["hearts"])
+    return jsonify(ok=True, hearts_earned=hearts)
 
 
 @app.post("/api/events/generate")
