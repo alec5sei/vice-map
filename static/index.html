@@ -173,7 +173,6 @@
     let lastPartnerNearby = false;
     let preselectedType = null;
     let events = [];
-    let eventsTimer = null;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
@@ -694,41 +693,27 @@
     }
 
     function drawEvents() {
-	  const now = Math.floor(Date.now() / 1000);
-	  
-	  // Удаляем старые маркеры событий
-	  for (const [id, marker] of eventMarkers) {
-		const event = events.find(e => e.id === id);
-		if (!event || event.expires_at < now) {
-		  map.removeLayer(marker);
-		  eventMarkers.delete(id);
-		}
-	  }
-	  
-	  // Добавляем новые маркеры
-	  for (const event of events) {
-		if (eventMarkers.has(event.id)) continue;
-		if (event.expires_at < now) continue;
-		
-		const cls = "event-" + event.type;
-		const glyphs = { find: "🎁", bonus: "⭐", quest: "🎯", rare: "💎", mystery: "👻" };
-		const glyph = glyphs[event.type] || "❓";
-		
-		const marker = L.marker([event.lat, event.lng], {
-		  icon: L.divIcon({ 
-			className: "marker " + cls, 
-			html: '<div class="marker-inner">' + glyph + '</div>', 
-			iconSize: [40, 40], 
-			iconAnchor: [20, 20] 
-		  }),
-		  title: event.title, 
-		  alt: event.title, 
-		  riseOnHover: true
-		}).addTo(map).bindPopup(() => popup([{ kind: "event", data: event }]));
-		
-		eventMarkers.set(event.id, marker);
-	  }
-	}
+      const now = Math.floor(Date.now() / 1000);
+      for (const [id, marker] of eventMarkers) {
+        const event = events.find(e => e.id === id);
+        if (!event || event.expires_at < now) {
+          map.removeLayer(marker);
+          eventMarkers.delete(id);
+        }
+      }
+      for (const event of events) {
+        if (eventMarkers.has(event.id)) continue;
+        if (event.expires_at < now) continue;
+        const cls = "event-" + event.type;
+        const glyphs = { find: "🎁", bonus: "⭐", quest: "🎯", rare: "💎", mystery: "👻" };
+        const glyph = glyphs[event.type] || "❓";
+        const marker = L.marker([event.lat, event.lng], {
+          icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner">' + glyph + '</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: event.title, alt: event.title, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "event", data: event }]));
+        eventMarkers.set(event.id, marker);
+      }
+    }
 
     function tasksListPanel() {
       const c = panel("📋 Все задания");
@@ -821,12 +806,12 @@
           row.append(el("p", "✅ Вы забрали это событие!", "muted"));
         } else if (!e.claimed_by) {
           row.append(btn("🎁 Забрать", async () => {
-		  const result = await api("events/" + e.id + "/claim", {});
-		  sounds.complete();
-		  box.close();
-		  await refresh();
-		  notice("🎉 +" + result.hearts_earned + " ❤️ получено!");
-		}, "primary"));
+            const result = await api("events/" + e.id + "/claim", {});
+            sounds.complete();
+            box.close();
+            await refresh();
+            notice("🎉 +" + result.hearts_earned + " ❤️ получено!");
+          }, "primary"));
         } else {
           row.append(el("p", "Уже забрано", "muted"));
         }

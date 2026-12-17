@@ -133,6 +133,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
         """)
 
+
 with app.app_context():
     init_db()
 
@@ -804,28 +805,18 @@ def get_events():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("""
-            DELETE FROM random_events WHERE expires_at < %s
-        """, (now,))
+        cur.execute("DELETE FROM random_events WHERE expires_at < %s", (now,))
         conn.commit()
-        cur.execute("""
-            SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = %s
-            ORDER BY expires_at ASC
-        """, (uid,))
+        cur.execute("SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = %s ORDER BY expires_at ASC", (uid,))
         events = cur.fetchall()
         cur.close()
     else:
         conn.execute("DELETE FROM random_events WHERE expires_at < ?", (now,))
         conn.commit()
-        events = conn.execute("""
-            SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = ?
-            ORDER BY expires_at ASC
-        """, (uid,)).fetchall()
+        events = conn.execute("SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = ? ORDER BY expires_at ASC", (uid,)).fetchall()
     return jsonify(events=[dict(e) for e in events])
 
 
-@app.post("/api/events/<int:event_id>/claim")
-@auth
 @app.post("/api/events/<int:event_id>/claim")
 @auth
 def claim_event(event_id):
