@@ -69,11 +69,11 @@ def distance_meters(lat1, lng1, lat2, lng2):
 
 
 BUSINESS_TYPES = {
-    "kiosk": {"title": "📰 Киоск", "price": 500, "income": 50, "interval": 600},
-    "cafe": {"title": "☕ Кофейня", "price": 1500, "income": 150, "interval": 600},
-    "fastfood": {"title": "🍔 Фастфуд", "price": 3500, "income": 350, "interval": 600},
-    "shop": {"title": "🏪 Магазин", "price": 8000, "income": 800, "interval": 600},
-    "office": {"title": "🏢 Офис", "price": 20000, "income": 2000, "interval": 600},
+    "kiosk": {"title": "📰 Киоск", "price": 0, "income": 50, "interval": 600},
+    "cafe": {"title": "☕ Кофейня", "price": 0, "income": 150, "interval": 600},
+    "fastfood": {"title": "🍔 Фастфуд", "price": 0, "income": 350, "interval": 600},
+    "shop": {"title": "🏪 Магазин", "price": 0, "income": 800, "interval": 600},
+    "office": {"title": "🏢 Офис", "price": 0, "income": 2000, "interval": 600},
 }
 
 
@@ -1028,7 +1028,8 @@ def buy_business(business_id):
             VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
         """, (uid, btype, bt["title"], bt["title"], bt["price"], bt["income"], lat, lng, int(time.time()), int(time.time())))
         new_id = cur.fetchone()["id"]
-        cur.execute("UPDATE users SET cash = cash - %s WHERE id = %s", (bt["price"], uid))
+        if bt["price"] > 0:
+            cur.execute("UPDATE users SET cash = cash - %s WHERE id = %s", (bt["price"], uid))
         conn.commit()
         cur.close()
     else:
@@ -1040,7 +1041,8 @@ def buy_business(business_id):
             VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (uid, btype, bt["title"], bt["title"], bt["price"], bt["income"], lat, lng, int(time.time()), int(time.time())))
         new_id = cur.lastrowid
-        conn.execute("UPDATE users SET cash = cash - ? WHERE id = ?", (bt["price"], uid))
+        if bt["price"] > 0:
+            conn.execute("UPDATE users SET cash = cash - ? WHERE id = ?", (bt["price"], uid))
         conn.commit()
     return jsonify(ok=True, business_id=new_id)
 

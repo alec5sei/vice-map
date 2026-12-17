@@ -113,11 +113,16 @@
     .biz-option .icon { font-size: 24px; display: block; }
     .biz-option .label { font-size: 12px; font-weight: 600; color: #fff; }
     .biz-option .price { font-size: 11px; color: var(--neon-cash); }
+    .menu-toggle { background: var(--neon-pink); color: #fff; border-color: var(--neon-pink); font-weight: 700; padding: 8px 12px; }
+    .menu-toggle:hover { background: #ff4da6; }
+    .menu-dropdown { position: absolute; top: 100%; left: 0; margin-top: 5px; background: rgba(10, 5, 20, 0.95); border: 2px solid var(--neon-pink); border-radius: 10px; padding: 8px; display: none; flex-direction: column; gap: 6px; min-width: 180px; box-shadow: 0 0 20px rgba(255, 45, 149, 0.5); z-index: 700; }
+    .menu-dropdown.open { display: flex; }
+    .menu-dropdown button { width: 100%; text-align: left; }
+    .controls-wrapper { position: relative; margin-top: 7px; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
       #radar { width: 130px; height: 130px; bottom: 10px; right: 10px; }
-      #controls button { font-size: 13px; padding: 7px 10px; }
       .brand { font-size: 19px; }
     }
   </style>
@@ -132,17 +137,20 @@
     <div id="hearts-display" hidden>❤️ 0</div>
     <div id="partner-display" hidden></div>
     <div id="bonus-display" hidden></div>
-    <div id="controls">
-      <button id="newTask" hidden>＋ Задание</button>
-      <button id="dateTask" hidden>🌹 Свидание</button>
-      <button id="buyBizBtn" hidden>🏪 Бизнес</button>
-      <button id="myBizBtn" hidden>📊 Мои бизнесы</button>
-      <button id="eventsBtn" hidden>🎲 События</button>
-      <button id="tasksListBtn" hidden>📋 Задания</button>
-      <button id="addFriend" hidden>Друг</button>
-      <button id="friendsBtn" hidden>Друзья</button>
-      <button id="account">Войти</button>
+    <div class="controls-wrapper">
+      <button id="menuToggle" class="menu-toggle" hidden>☰ Меню</button>
+      <div id="menuDropdown" class="menu-dropdown">
+        <button id="newTask">＋ Задание</button>
+        <button id="dateTask">🌹 Свидание</button>
+        <button id="buyBizBtn">🏪 Купить бизнес</button>
+        <button id="myBizBtn">📊 Мои бизнесы</button>
+        <button id="eventsBtn">🎲 События</button>
+        <button id="tasksListBtn">📋 Задания</button>
+        <button id="addFriend">➕ Добавить друга</button>
+        <button id="friendsBtn">👥 Друзья</button>
+      </div>
     </div>
+    <button id="account">Войти</button>
   </div>
   <div id="mapStyleSwitcher">
     🗺️ <select id="mapStyleSelect">
@@ -200,11 +208,11 @@
     let selectedBizType = null;
 
     const BUSINESS_TYPES = {
-      kiosk: { title: "📰 Киоск", price: 500, income: 50 },
-      cafe: { title: "☕ Кофейня", price: 1500, income: 150 },
-      fastfood: { title: "🍔 Фастфуд", price: 3500, income: 350 },
-      shop: { title: "🏪 Магазин", price: 8000, income: 800 },
-      office: { title: "🏢 Офис", price: 20000, income: 2000 }
+      kiosk: { title: "📰 Киоск", price: 0, income: 50 },
+      cafe: { title: "☕ Кофейня", price: 0, income: 150 },
+      fastfood: { title: "🍔 Фастфуд", price: 0, income: 350 },
+      shop: { title: "🏪 Магазин", price: 0, income: 800 },
+      office: { title: "🏢 Офис", price: 0, income: 2000 }
     };
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -272,6 +280,19 @@
       if (!r.ok) { const error = new Error(data.error || "Ошибка запроса"); error.status = r.status; throw error; }
       return data;
     }
+
+    // Выпадающее меню
+    function toggleMenu() {
+      $("menuDropdown").classList.toggle("open");
+    }
+    function closeMenu() {
+      $("menuDropdown").classList.remove("open");
+    }
+    $("menuToggle").onclick = toggleMenu;
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".controls-wrapper")) closeMenu();
+    });
+
     function authPanel() {
       const c = panel("Вход в Vice Atlas");
       const name = field(c, "Ник игрока"); name.autocomplete = "username";
@@ -287,7 +308,7 @@
       bar.append(b1, b2);
       c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Стартовый капитал: 100₽", "muted"));
     }
-    function requireUser(action) { return () => state ? action() : authPanel(); }
+    function requireUser(action) { return () => { closeMenu(); state ? action() : authPanel(); }; }
     function stopPick() { picking = false; pickingBiz = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
     $("cancelPick").onclick = stopPick;
 
@@ -437,7 +458,7 @@
     function startBuyBiz() {
       if (!selectedBizType) { notice("⚠️ Выберите тип бизнеса!"); return; }
       const bt = BUSINESS_TYPES[selectedBizType];
-      if (state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
+      if (bt.price > 0 && state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
       pickingBiz = true;
       map.closePopup();
       $("pick").hidden = false;
@@ -541,11 +562,11 @@
       c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
       const infoBox = el("div", bt.title);
       infoBox.className = "biz-card";
-      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + bt.price + '₽</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
+      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + (bt.price === 0 ? 'БЕСПЛАТНО (тест)' : bt.price + '₽') + '</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
       c.append(infoBox);
       c.append(btn("🏪 Купить бизнес", async () => {
-        if (state.me.cash < bt.price) throw new Error("Недостаточно денег");
-        await api("businesses/" + 0 + "/buy", { type: selectedBizType, lat, lng });
+        if (bt.price > 0 && state.me.cash < bt.price) throw new Error("Недостаточно денег");
+        await api("businesses/0/buy", { type: selectedBizType, lat, lng });
         box.close(); pickingBiz = false; sounds.cash(); await refresh(); notice("🏪 Бизнес куплен! " + bt.title);
       }, "cash-btn"));
     }
@@ -781,7 +802,7 @@
       }
       if (state.me && state.me.lat !== null) { radarMap.setView([state.me.lat, state.me.lng], 15); }
       const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
-      $("friendsBtn").textContent = "Друзья" + (incoming ? " (" + incoming + ")" : "");
+      $("friendsBtn").textContent = "👥 Друзья" + (incoming ? " (" + incoming + ")" : "");
       $("account").textContent = state.me ? "Профиль" : "Войти";
       $("who").textContent = state.me ? state.me.name : "Гость";
       if (state.me) {
@@ -801,14 +822,16 @@
         if (!lastPartnerNearby) { sounds.partner(); notice("💖 Партнёр рядом! Бонус x1.5 активен!"); }
         lastPartnerNearby = true;
       } else { $("bonus-display").hidden = true; lastPartnerNearby = false; }
-      $("newTask").hidden = !state.me;
-      $("dateTask").hidden = !state.me || !state.partner;
-      $("buyBizBtn").hidden = !state.me;
-      $("myBizBtn").hidden = !state.me;
-      $("eventsBtn").hidden = !state.me;
-      $("tasksListBtn").hidden = !state.me;
-      $("addFriend").hidden = !state.me;
-      $("friendsBtn").hidden = !state.me;
+      const isLoggedIn = !!state.me;
+      $("menuToggle").hidden = !isLoggedIn;
+      $("newTask").hidden = !isLoggedIn;
+      $("dateTask").hidden = !isLoggedIn || !state.partner;
+      $("buyBizBtn").hidden = !isLoggedIn;
+      $("myBizBtn").hidden = !isLoggedIn;
+      $("eventsBtn").hidden = !isLoggedIn;
+      $("tasksListBtn").hidden = !isLoggedIn;
+      $("addFriend").hidden = !isLoggedIn;
+      $("friendsBtn").hidden = !isLoggedIn;
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { $("newTask").disabled = true; $("dateTask").disabled = true; }
       else { $("newTask").disabled = false; $("dateTask").disabled = false; }
@@ -974,13 +997,13 @@
     }
 
     function buyBizPanel() {
-      const c = panel("🏪 Купить бизнес");
+      const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
       c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
       const bizGrid = el("div", undefined, "biz-grid");
       selectedBizType = null;
       for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
         const opt = el("div", undefined, "biz-option");
-        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">' + bt.price + '₽ · ' + bt.income + '₽/10мин</span>';
+        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">БЕСПЛАТНО · ' + bt.income + '₽/10мин</span>';
         opt.onclick = () => {
           bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
           opt.classList.add("selected");
@@ -992,11 +1015,10 @@
       c.append(bizGrid);
       c.append(btn("📍 Выбрать место на карте", () => {
         if (!selectedBizType) { notice("⚠️ Сначала выберите тип бизнеса!"); return; }
-        const bt = BUSINESS_TYPES[selectedBizType];
-        if (state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
         box.close();
         pickingBiz = true;
         $("pick").hidden = false;
+        const bt = BUSINESS_TYPES[selectedBizType];
         $("pick").textContent = "Нажмите на карту для размещения: " + bt.title;
         map.getContainer().style.cursor = "crosshair";
       }, "cash-btn"));
@@ -1061,10 +1083,7 @@
         if (!state.me) {
           $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true;
-          $("buyBizBtn").hidden = true; $("myBizBtn").hidden = true;
-          $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
-          $("addFriend").hidden = true; $("friendsBtn").hidden = true;
+          $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; return;
         }
         draw();
@@ -1083,10 +1102,7 @@
           state = null; mapCenteredOnUser = false; lastPartnerNearby = false;
           $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true;
-          $("buyBizBtn").hidden = true; $("myBizBtn").hidden = true;
-          $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
-          $("addFriend").hidden = true; $("friendsBtn").hidden = true;
+          $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; authPanel();
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
       }
