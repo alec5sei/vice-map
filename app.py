@@ -81,6 +81,7 @@ def init_db():
                 partner_id INTEGER REFERENCES users(id)
             )
         """)
+        conn.commit()
         cur.execute("""
             CREATE TABLE IF NOT EXISTS friendships (
                 a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id),
@@ -88,6 +89,7 @@ def init_db():
                 CHECK (a < b), PRIMARY KEY (a, b)
             )
         """)
+        conn.commit()
         cur.execute("""
             CREATE TABLE IF NOT EXISTS tasks (
                 id SERIAL PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id),
@@ -98,6 +100,7 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0
             )
         """)
+        conn.commit()
         cur.execute("""
             CREATE TABLE IF NOT EXISTS random_events (
                 id SERIAL PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL,
@@ -106,6 +109,7 @@ def init_db():
                 expires_at INTEGER NOT NULL, claimed_by INTEGER
             )
         """)
+        conn.commit()
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN partner_code TEXT UNIQUE",
@@ -128,7 +132,6 @@ def init_db():
             CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
         """)
-
 
 with app.app_context():
     init_db()
