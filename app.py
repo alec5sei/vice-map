@@ -77,10 +77,10 @@ BUSINESS_TYPES = {
 }
 
 SHOP_ITEMS = {
-    "coffee": {"title": "☕ Кофе", "price": 80, "energy": 20},
-    "pizza": {"title": "🍕 Пицца", "price": 150, "energy": 40},
-    "energy_drink": {"title": "🥤 Энергетик", "price": 120, "energy": 30},
-    "lunch": {"title": "🍱 Обед", "price": 300, "energy": 70},
+    "coffee": {"title": "☕ Кофе", "price": 80, "energy": 20, "description": "Бодрящий кофе"},
+    "pizza": {"title": "🍕 Пицца", "price": 150, "energy": 40, "description": "Сытная пицца"},
+    "energy_drink": {"title": "🥤 Энергетик", "price": 120, "energy": 30, "description": "Заряд энергии"},
+    "lunch": {"title": "🍱 Обед", "price": 300, "energy": 70, "description": "Полноценный обед"},
 }
 
 
