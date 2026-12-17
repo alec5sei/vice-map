@@ -348,24 +348,26 @@
           notice("Вы связаны с " + result.partner_name + "!");
         }, "primary"));
       }
-      try {
-        const codeResult = await apiGet("partner/code");
-        const codeLabel = el("p", "🔗 Ваш код связи (покажите партнёру):");
-        codeLabel.style.marginTop = "12px";
-        partnerSection.append(codeLabel);
-        const codeDisplay = el("div", codeResult.code, "code-display");
-        partnerSection.append(codeDisplay);
-        partnerSection.append(btn("📋 Скопировать", async () => {
-          try {
-            await navigator.clipboard.writeText(codeResult.code);
-            notice("Код скопирован!");
-          } catch(e) {
-            notice("Код: " + codeResult.code);
-          }
-        }));
-      } catch(e) {
-        partnerSection.append(el("p", "Не удалось загрузить код", "muted"));
-      }
+	  (async () => {
+        try {
+          const codeResult = await apiGet("partner/code");
+          const codeLabel = el("p", "🔗 Ваш код связи (покажите партнёру):");
+          codeLabel.style.marginTop = "12px";
+          partnerSection.append(codeLabel);
+          const codeDisplay = el("div", codeResult.code, "code-display");
+          partnerSection.append(codeDisplay);
+          partnerSection.append(btn("📋 Скопировать", async () => {
+            try {
+              await navigator.clipboard.writeText(codeResult.code);
+              notice("Код скопирован!");
+            } catch(e) {
+              notice("Код: " + codeResult.code);
+            }
+          }));
+        } catch(e) {
+          partnerSection.append(el("p", "Не удалось загрузить код", "muted"));
+        }
+      })();
       c.append(partnerSection);
     }
     function startTask() {
