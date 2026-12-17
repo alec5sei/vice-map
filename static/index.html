@@ -439,21 +439,23 @@
       })();
     }
 
-    function startTask() {
-      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-      if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
-      if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
-      preselectedType = null;
-      picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
-    }
+	function startTask() {
+	  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+	  if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
+	  if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
+	  preselectedType = null;
+	  pickingBiz = false;
+	  picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
+	}
 
-    function startDateTask() {
-      if (!state.partner) { notice("⚠️ Нужно сначала связаться с партнёром!"); return; }
-      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-      if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
-      preselectedType = "date";
-      picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
-    }
+	function startDateTask() {
+	  if (!state.partner) { notice("⚠️ Нужно сначала связаться с партнёром!"); return; }
+	  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+	  if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
+	  preselectedType = "date";
+	  pickingBiz = false;
+	  picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
+	}
 
     function startBuyBiz() {
       if (!selectedBizType) { notice("⚠️ Выберите тип бизнеса!"); return; }
@@ -997,6 +999,8 @@
     }
 
     function buyBizPanel() {
+	  preselectedType = null;
+	  pickingBiz = false;
       const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
       c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
       const bizGrid = el("div", undefined, "biz-grid");
