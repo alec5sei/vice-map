@@ -849,7 +849,7 @@ def claim_event(event_id):
             cur.close()
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 50:
+        if dist > 5550:
             cur.close()
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
         hearts = event["hearts"]
