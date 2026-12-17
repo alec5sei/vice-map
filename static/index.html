@@ -1062,9 +1062,21 @@ async function refresh() {
     const result = await api("state");
     if (version !== refreshVersion) return;
     state = result;
+    
+    // Если пользователь не вошёл — показываем панель входа
+    if (!state.me) {
+      $("who").textContent = "Гость";
+      $("hearts-display").hidden = true;
+      $("newTask").hidden = true;
+      $("addFriend").hidden = true;
+      $("friendsBtn").hidden = true;
+      $("account").textContent = "Войти";
+      return;
+    }
+    
     draw();
     
-    // Центрируем карту на игроке при первом входе, если есть координаты
+    // Центрируем карту на игроке при первом входе
     if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
       map.setView([state.me.lat, state.me.lng], 15);
       mapCenteredOnUser = true;
@@ -1072,14 +1084,20 @@ async function refresh() {
   } catch (e) {
     if (version !== refreshVersion) return;
     if (e.status === 401) {
-      if (state) location.reload();
+      state = null;
       mapCenteredOnUser = false;
+      $("who").textContent = "Гость";
+      $("hearts-display").hidden = true;
+      $("newTask").hidden = true;
+      $("addFriend").hidden = true;
+      $("friendsBtn").hidden = true;
+      $("account").textContent = "Войти";
+      authPanel();
     } else {
-      notice("Не удалось обновить карту.");
+      notice("Не удалось обновить карту: " + (e.message || "ошибка сети"));
     }
   }
-}
-    
+}    
     $("account").onclick = requireUser(accountPanel);
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);

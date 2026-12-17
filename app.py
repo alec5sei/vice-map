@@ -28,6 +28,7 @@ if USE_POSTGRES:
 else:
     import sqlite3
 
+
 def db():
     if "db" not in g:
         if USE_POSTGRES:
@@ -43,11 +44,13 @@ def db():
             g.db = conn
     return g.db
 
+
 @app.teardown_appcontext
 def close_db(error):
     db_conn = g.pop("db", None)
     if db_conn is not None:
         db_conn.close()
+
 
 def init_db():
     conn = db()
@@ -105,8 +108,10 @@ def init_db():
             CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
         """)
 
+
 with app.app_context():
     init_db()
+
 
 @app.before_request
 def json_only():
@@ -114,17 +119,20 @@ def json_only():
         if request.mimetype != "application/json" or not isinstance(request.get_json(silent=True), dict):
             abort(400, "Некорректный JSON.")
 
+
 @app.errorhandler(HTTPException)
 def http_error(error):
     if request.path.startswith("/api/"):
         return jsonify(error=error.description), error.code
     return error
 
+
 @app.after_request
 def no_cache(response):
     if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
+
 
 def auth(fn):
     @wraps(fn)
@@ -133,6 +141,7 @@ def auth(fn):
             abort(401, "Войдите в аккаунт.")
         return fn(*args, **kwargs)
     return wrapper
+
 
 def text_field(name, minimum, maximum, label):
     value = request.json.get(name)
@@ -143,6 +152,7 @@ def text_field(name, minimum, maximum, label):
         abort(400, f"«{label}»: от {minimum} до {maximum} символов.")
     return value
 
+
 def coordinates():
     lat, lng = request.json.get("lat"), request.json.get("lng")
     for value, limit in ((lat, 85.0511), (lng, 180)):
@@ -150,12 +160,15 @@ def coordinates():
             abort(400, "Некорректные координаты.")
     return lat, lng
 
+
 def pair(x, y):
     return min(x, y), max(x, y)
+
 
 @app.get("/")
 def home():
     return app.send_static_file("index.html")
+
 
 @app.post("/api/register")
 def register():
@@ -172,7 +185,7 @@ def register():
                 (name, name.casefold(), generate_password_hash(password)),
             )
             row = cur.fetchone()
-            uid = row['id']
+            uid = row["id"]
             conn.commit()
             cur.close()
         else:
@@ -189,6 +202,7 @@ def register():
     session.clear()
     session["uid"] = uid
     return jsonify(ok=True)
+
 
 @app.post("/api/login")
 def login():
@@ -210,10 +224,12 @@ def login():
     session["uid"] = user["id"]
     return jsonify(ok=True)
 
+
 @app.post("/api/logout")
 def logout():
     session.clear()
     return jsonify(ok=True)
+
 
 @app.get("/api/state")
 @auth
@@ -226,7 +242,8 @@ def state():
         me = cur.fetchone()
         if me is None:
             cur.close()
-            abort(401, "Пользователь не найден.")
+            session.clear()
+            abort(401, "Пользователь не найден. Войдите заново.")
         cur.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -254,7 +271,8 @@ def state():
             "SELECT id,name,lat,lng,located_at,hearts FROM users WHERE id=?", (uid,)
         ).fetchone()
         if me is None:
-            abort(401, "Пользователь не найден.")
+            session.clear()
+            abort(401, "Пользователь не найден. Войдите заново.")
         links = conn.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -279,6 +297,7 @@ def state():
         links=[dict(r) for r in links],
         tasks=[dict(r) for r in tasks],
     )
+
 
 @app.post("/api/friends")
 @auth
@@ -318,6 +337,7 @@ def add_friend():
         raise
     return jsonify(ok=True)
 
+
 @app.post("/api/friends/<int:other>/accept")
 @auth
 def accept_friend(other):
@@ -343,6 +363,7 @@ def accept_friend(other):
         abort(404, "Заявка не найдена.")
     return jsonify(ok=True)
 
+
 @app.post("/api/location")
 @auth
 def location():
@@ -362,6 +383,7 @@ def location():
         )
         conn.commit()
     return jsonify(ok=True)
+
 
 @app.post("/api/tasks")
 @auth
@@ -408,6 +430,7 @@ def create_task():
         conn.commit()
     return jsonify(ok=True)
 
+
 @app.post("/api/tasks/<int:task_id>/accept")
 @auth
 def accept_task(task_id):
@@ -444,6 +467,7 @@ def accept_task(task_id):
         conn.commit()
     return jsonify(ok=True)
 
+
 @app.post("/api/tasks/<int:task_id>/decline")
 @auth
 def decline_task(task_id):
@@ -462,6 +486,7 @@ def decline_task(task_id):
     if not count:
         abort(400, "Не удалось отказаться")
     return jsonify(ok=True)
+
 
 @app.post("/api/tasks/<int:task_id>/done")
 @auth
@@ -484,6 +509,7 @@ def complete_task(task_id):
     if not count:
         abort(409, "Недоступно.")
     return jsonify(ok=True)
+
 
 @app.post("/api/tasks/<int:task_id>/remove")
 @auth
@@ -519,6 +545,7 @@ def remove_task(task_id):
     if not count:
         abort(403, "Недоступно.")
     return jsonify(ok=True)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
