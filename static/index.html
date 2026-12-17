@@ -22,13 +22,7 @@
     * { box-sizing: border-box; }
     body { margin: 0; color: #fff; background: #05020a; font: 15px/1.45 system-ui, sans-serif; }
     #map { position: fixed; inset: 0; background: #0a0a15; }
-    #hud {
-      position: fixed; z-index: 600; top: 14px; left: 14px;
-      max-width: calc(100vw - 28px); padding: 12px 15px;
-      border: 2px solid var(--neon-pink); border-radius: 12px;
-      background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(10px);
-      box-shadow: 0 0 20px rgba(255, 45, 149, 0.5);
-    }
+    #hud { position: fixed; z-index: 600; top: 14px; left: 14px; max-width: calc(100vw - 28px); padding: 12px 15px; border: 2px solid var(--neon-pink); border-radius: 12px; background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(255, 45, 149, 0.5); }
     .brand { font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: .08em; color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink); }
     .brand span { color: var(--neon-mint); text-shadow: 0 0 10px var(--neon-mint); }
     .bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
@@ -134,11 +128,7 @@
     const box = $("box");
     const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([55.75, 37.61], 10);
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    const radarMap = L.map("radar-map", {
-      zoomControl: false, attributionControl: false,
-      dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
-      boxZoom: false, tap: false, touchZoom: false, keyboard: false
-    }).setView([55.75, 37.61], 13);
+    const radarMap = L.map("radar-map", { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, tap: false, touchZoom: false, keyboard: false }).setView([55.75, 37.61], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(radarMap);
     const radarMarkers = new Map();
     const tileLayers = {
@@ -161,7 +151,6 @@
       currentLayer = tileLayers[savedStyle];
       currentLayer.addTo(map);
     }
-
     let state = null, picking = false, noticeTimer, refreshVersion = 0;
     let watchId = null;
     const markers = new Map();
@@ -170,7 +159,6 @@
     let currentRouteTaskId = null;
     let mapCenteredOnUser = false;
     let lastPartnerNearby = false;
-
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
     function getAudio() { if (!audioCtx) audioCtx = new AudioCtx(); return audioCtx; }
@@ -195,7 +183,6 @@
       click: () => playTone(600, 0.05, 'square', 0.08),
       partner: () => { playTone(523, 0.1, 'sine'); setTimeout(() => playTone(659, 0.1, 'sine'), 120); setTimeout(() => playTone(784, 0.15, 'sine'), 240); }
     };
-
     function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
     function btn(text, action, cls = "", id = null) {
       const b = el("button", text, cls);
@@ -254,7 +241,6 @@
     function requireUser(action) { return () => state ? action() : authPanel(); }
     function stopPick() { picking = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
     $("cancelPick").onclick = stopPick;
-
     function addFriendPanel() {
       const c = panel("Добавить в друзья");
       const name = field(c, "Ник зарегистрированного игрока");
@@ -262,7 +248,6 @@
     }
     function stamp(p) { if (!p.located_at) return "неизвестно"; return new Date(p.located_at * 1000).toLocaleTimeString("ru-RU", {hour: '2-digit', minute:'2-digit'}); }
     function goTo(p) { if (box.open) box.close(); map.setView([p.lat, p.lng], 15); const m = markers.get(pointKey(p)); if (m) m.marker.openPopup(); }
-
     function friendsPanel() {
       const c = panel("Друзья и заявки");
       if (!state.links.length) { c.append(el("p", "Пока никого нет. Отправьте заявку по нику.", "muted")); }
@@ -282,7 +267,6 @@
         c.append(row);
       }
     }
-
     function toggleLiveTracking() {
       const btnEl = $("trackBtn");
       if (watchId !== null) {
@@ -312,7 +296,6 @@
         );
       }
     }
-
     function accountPanel() {
       const c = panel(state.me.name);
       c.append(el("p", "Опубликуйте позицию, чтобы друзья видели вас на карте.", "muted"));
@@ -329,13 +312,10 @@
       }
       bar.append(btn("Выйти", async () => { if (watchId !== null) toggleLiveTracking(); await api("logout", {}); location.reload(); }));
       c.append(bar);
-
-      // Секция партнёра
       const partnerSection = el("div", undefined, "partner-section");
       partnerSection.append(el("h3", "💑 Партнёр"));
-
       if (state.partner) {
-        partnerSection.append(el("p", `❤️ Ваш партнёр: ${state.partner.name}`, "muted"));
+        partnerSection.append(el("p", "❤️ Ваш партнёр: " + state.partner.name, "muted"));
         if (state.partner_nearby) {
           const bonus = el("p", "✨ Вы рядом! Бонус x1.5 к заданиям");
           bonus.style.color = "var(--neon-yellow)";
@@ -368,8 +348,6 @@
           notice("Вы связаны с " + result.partner_name + "!");
         }, "primary"));
       }
-
-      // Показать свой код
       try {
         const codeResult = await apiGet("partner/code");
         const codeLabel = el("p", "🔗 Ваш код связи (покажите партнёру):");
@@ -388,20 +366,17 @@
       } catch(e) {
         partnerSection.append(el("p", "Не удалось загрузить код", "muted"));
       }
-
       c.append(partnerSection);
     }
-
     function startTask() {
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
       if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
       picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
-
     function taskPanel(lat, lng) {
       const c = panel("Новая миссия");
-      c.append(el("small", `Координаты: ${lat.toFixed(5)}, ${lng.toFixed(5)}`));
+      c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
       const typeGrid = el("div", undefined, "type-grid");
       let selectedType = "reach";
       const types = [
@@ -412,7 +387,7 @@
       ];
       types.forEach(t => {
         const opt = el("div", undefined, "type-option" + (t.id === selectedType ? " selected" : ""));
-        opt.innerHTML = `<span class="icon">${t.icon}</span><span class="label">${t.label}</span>`;
+        opt.innerHTML = '<span class="icon">' + t.icon + '</span><span class="label">' + t.label + '</span>';
         opt.onclick = () => { typeGrid.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected")); opt.classList.add("selected"); selectedType = t.id; sounds.click(); };
         typeGrid.append(opt);
       });
@@ -444,20 +419,17 @@
         box.close(); sounds.task(); await refresh(); notice("Задание создано!");
       }, "primary"));
     }
-
     map.on("click", e => {
       if (!picking) return;
       const pos = e.latlng.wrap();
       if (Math.abs(pos.lat) > 85.0511) return notice("Выберите точку ближе к центру карты.");
       stopPick(); taskPanel(pos.lat, pos.lng);
     });
-
     function removeRoute() {
       if (currentRouteLayer) { map.removeLayer(currentRouteLayer); currentRouteLayer = null; }
       if (currentRouteLayerRadar) { radarMap.removeLayer(currentRouteLayerRadar); currentRouteLayerRadar = null; }
       currentRouteTaskId = null;
     }
-
     async function showRouteForTask(task) {
       try {
         let userLat, userLng;
@@ -466,7 +438,7 @@
           const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000}));
           userLat = pos.latitude; userLng = pos.longitude;
         }
-        const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
+        const url = "https://router.project-osrm.org/route/v1/driving/" + userLng + "," + userLat + ";" + task.lng + "," + task.lat + "?overview=full&geometries=geojson";
         const response = await fetch(url);
         const data = await response.json();
         if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
@@ -480,10 +452,9 @@
         currentRouteTaskId = task.id;
         map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
         sounds.accept();
-        notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
+        notice("📍 Маршрут: " + distanceKm + " км, ~" + durationMin + " мин");
       } catch (e) { notice("Ошибка маршрута: " + e.message); }
     }
-
     function popup(items) {
       const root = el("div");
       for (const item of items) {
@@ -500,38 +471,33 @@
           row.append(el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title), el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name, "muted"), el("p", "Исполнитель: " + t.assignee_name, "muted"), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"));
           if (t.assignee === state.me.id) {
             if (t.status === "pending") {
-              row.append(btn("✅ Принять задание", async () => { await api(`tasks/${t.id}/accept`, {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято! Строим маршрут..."); setTimeout(async () => { const updated = state.tasks.find(x => x.id === t.id); if (updated) await showRouteForTask(updated); }, 600); }, "accept"));
+              row.append(btn("✅ Принять задание", async () => { await api("tasks/" + t.id + "/accept", {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято! Строим маршрут..."); setTimeout(async () => { const updated = state.tasks.find(x => x.id === t.id); if (updated) await showRouteForTask(updated); }, 600); }, "accept"));
             } else if (t.status === "accepted") {
               const routeInfo = el("div", undefined, "route-info");
-              routeInfo.innerHTML = `<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии`;
+              routeInfo.innerHTML = "<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии";
               row.append(routeInfo);
               row.append(btn("🗺️ Показать маршрут", async () => { await showRouteForTask(t); }));
-              row.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api(`tasks/${t.id}/decline`, {}); sounds.decline(); removeRoute(); await refresh(); notice("Вы отказались от задания"); }, "decline"));
-              row.append(btn("✓ Отметить выполненным", async () => { await api(`tasks/${t.id}/done`, {}); sounds.complete(); removeRoute(); await refresh(); notice("Готово. Автор проверит результат."); }, "primary"));
+              row.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api("tasks/" + t.id + "/decline", {}); sounds.decline(); removeRoute(); await refresh(); notice("Вы отказались от задания"); }, "decline"));
+              row.append(btn("✓ Отметить выполненным", async () => { await api("tasks/" + t.id + "/done", {}); sounds.complete(); removeRoute(); await refresh(); notice("Готово. Автор проверит результат."); }, "primary"));
             }
           }
           if (t.status === "done" && t.owner === state.me.id) {
-            row.append(btn("Подтвердить и убрать", async () => { if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return; await api(`tasks/${t.id}/remove`, {}); sounds.complete(); await refresh(); }));
+            row.append(btn("Подтвердить и убрать", async () => { if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return; await api("tasks/" + t.id + "/remove", {}); sounds.complete(); await refresh(); }));
           }
         }
         root.append(row);
       }
       return root;
     }
-
-    function pointKey(p) { return `${p.lat.toFixed(6)}:${p.lng.toFixed(6)}`; }
-
+    function pointKey(p) { return p.lat.toFixed(6) + ":" + p.lng.toFixed(6); }
     function draw() {
       const groups = new Map();
       function add(kind, data) { const key = pointKey(data); if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ kind, data }); }
       for (const t of state.tasks) add("task", t);
       for (const p of [state.me, ...state.links.filter(p => p.accepted)]) { if (p.lat !== null) add("person", p); }
-      // Добавляем партнёра если он не в друзьях
       if (state.partner && state.partner.lat !== null) {
         const partnerKey = pointKey(state.partner);
-        if (!groups.has(partnerKey)) {
-          groups.set(partnerKey, []);
-        }
+        if (!groups.has(partnerKey)) groups.set(partnerKey, []);
         groups.get(partnerKey).push({ kind: "partner", data: state.partner });
       }
       for (const [key, entry] of markers) { if (!groups.has(key)) { entry.marker.remove(); markers.delete(key); } }
@@ -544,15 +510,10 @@
           if (firstTask.status === "done") { cls = "done"; glyph = "✓"; }
           else if (firstTask.status === "accepted") { cls = "accepted"; glyph = "▶"; }
           else { cls = firstTask.type || "reach"; glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍"; }
-        } else if (first.kind === "partner") {
-          cls = "partner";
-          glyph = "💖";
-        } else {
-          cls = data.id === state.me.id ? "self" : "friend";
-          glyph = data.id === state.me.id ? "Я" : "●";
-        }
+        } else if (first.kind === "partner") { cls = "partner"; glyph = "💖"; }
+        else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
         if (items.length > 1) glyph = String(items.length);
-        const title = items.length > 1 ? `Объектов: ${items.length}` : first.kind === "task" ? first.data.title : first.kind === "partner" ? `Партнёр: ${data.name}` : data.name;
+        const title = items.length > 1 ? "Объектов: " + items.length : first.kind === "task" ? first.data.title : first.kind === "partner" ? "Партнёр: " + data.name : data.name;
         const existing = markers.get(key);
         if (existing && existing.cls === cls && existing.glyph === glyph) {
           existing.marker.setLatLng([data.lat, data.lng]);
@@ -561,7 +522,7 @@
         } else {
           if (existing) existing.marker.remove();
           const marker = L.marker([data.lat, data.lng], {
-            icon: L.divIcon({ className: "marker " + cls, html: `<div class="marker-inner">${glyph}</div>`, iconSize: [40, 40], iconAnchor: [20, 20] }),
+            icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner">' + glyph + '</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
             title, alt: title, riseOnHover: true
           }).addTo(map).bindPopup(() => popup(items));
           markers.set(key, { marker, cls, glyph, data });
@@ -578,48 +539,28 @@
           if (ft.status === "done") { cls = "done"; glyph = "✓"; }
           else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
           else { cls = ft.type || "reach"; glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍"; }
-        } else if (first.kind === "partner") {
-          cls = "partner";
-          glyph = "💖";
-        } else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
+        } else if (first.kind === "partner") { cls = "partner"; glyph = "💖"; }
+        else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
         const m = L.marker([data.lat, data.lng], {
-          icon: L.divIcon({ className: "marker " + cls, html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] })
+          icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">' + glyph + '</div>', iconSize: [24, 24], iconAnchor: [12, 12] })
         }).addTo(radarMap);
         radarMarkers.set(key, m);
       }
       if (state.me && state.me.lat !== null) { radarMap.setView([state.me.lat, state.me.lng], 15); }
-
       const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
-      $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
+      $("friendsBtn").textContent = "Друзья" + (incoming ? " (" + incoming + ")" : "");
       $("account").textContent = state.me ? "Профиль" : "Войти";
       $("who").textContent = state.me ? state.me.name : "Гость";
-      if (state.me) {
-        $("hearts-display").hidden = false;
-        $("hearts-display").textContent = "❤️ " + state.me.hearts;
-      } else { $("hearts-display").hidden = true; }
-
-      // Отображение партнёра в HUD
-      if (state.partner) {
-        $("partner-display").hidden = false;
-        $("partner-display").textContent = "💖 " + state.partner.name;
-      } else {
-        $("partner-display").hidden = true;
-      }
-
-      // Уведомление о бонусе
+      if (state.me) { $("hearts-display").hidden = false; $("hearts-display").textContent = "❤️ " + state.me.hearts; }
+      else { $("hearts-display").hidden = true; }
+      if (state.partner) { $("partner-display").hidden = false; $("partner-display").textContent = "💖 " + state.partner.name; }
+      else { $("partner-display").hidden = true; }
       if (state.partner_nearby) {
         $("bonus-display").hidden = false;
         $("bonus-display").textContent = "✨ x1.5";
-        if (!lastPartnerNearby) {
-          sounds.partner();
-          notice("💖 Партнёр рядом! Бонус x1.5 активен!");
-        }
+        if (!lastPartnerNearby) { sounds.partner(); notice("💖 Партнёр рядом! Бонус x1.5 активен!"); }
         lastPartnerNearby = true;
-      } else {
-        $("bonus-display").hidden = true;
-        lastPartnerNearby = false;
-      }
-
+      } else { $("bonus-display").hidden = true; lastPartnerNearby = false; }
       $("newTask").hidden = !state.me;
       $("tasksListBtn").hidden = !state.me;
       $("addFriend").hidden = !state.me;
@@ -628,13 +569,12 @@
       if (activeTask) { $("newTask").disabled = true; $("newTask").title = "Сначала завершите текущее задание"; }
       else { $("newTask").disabled = false; $("newTask").title = ""; }
     }
-
     function tasksListPanel() {
       const c = panel("📋 Все задания");
       if (!state.tasks.length) { c.append(el("p", "Заданий пока нет.", "muted")); return; }
       function sortTasks(tasks) {
         const statusOrder = { accepted: 0, pending: 1, done: 2 };
-        return tasks.sort((a, b) => {
+        return tasks.slice().sort((a, b) => {
           const statusDiff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
           if (statusDiff !== 0) return statusDiff;
           return b.hearts - a.hearts;
@@ -660,17 +600,17 @@
           c.append(subHeader);
           for (const t of statusTasks) {
             const row = el("div", undefined, "row");
-            row.append(el("strong", `${typeIcons[t.type] || "📍"} ${t.title}`), el("p", `Награда: ${"❤️".repeat(t.hearts)} (${t.hearts})`, "hearts-reward"), el("p", `Статус: ${statusText[t.status] || t.status}`, t.status === "accepted" ? "" : "muted"), el("p", `Автор: ${t.owner_name} · Исполнитель: ${t.assignee_name}`, "muted"));
+            row.append(el("strong", (typeIcons[t.type] || "📍") + " " + t.title), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"), el("p", "Статус: " + (statusText[t.status] || t.status), t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name + " · Исполнитель: " + t.assignee_name, "muted"));
             const btnBar = el("div", undefined, "bar");
-            if (t.assignee === state.me.id && t.status === "pending") btnBar.append(btn("✅ Принять", async () => { await api(`tasks/${t.id}/accept`, {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято!"); }, "accept"));
+            if (t.assignee === state.me.id && t.status === "pending") btnBar.append(btn("✅ Принять", async () => { await api("tasks/" + t.id + "/accept", {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято!"); }, "accept"));
             if (t.assignee === state.me.id && t.status === "accepted") {
               btnBar.append(btn("🗺️ На карте", () => { box.close(); map.setView([t.lat, t.lng], 15); const m = markers.get(pointKey(t)); if (m) m.marker.openPopup(); }));
-              btnBar.append(btn("✓ Выполнено", async () => { await api(`tasks/${t.id}/done`, {}); sounds.complete(); box.close(); await refresh(); notice("Отмечено выполненным!"); }, "primary"));
-              btnBar.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api(`tasks/${t.id}/decline`, {}); sounds.decline(); box.close(); await refresh(); notice("Вы отказались"); }, "decline"));
+              btnBar.append(btn("✓ Выполнено", async () => { await api("tasks/" + t.id + "/done", {}); sounds.complete(); box.close(); await refresh(); notice("Отмечено выполненным!"); }, "primary"));
+              btnBar.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api("tasks/" + t.id + "/decline", {}); sounds.decline(); box.close(); await refresh(); notice("Вы отказались"); }, "decline"));
             }
             if (t.status === "done" && t.owner === state.me.id) {
               btnBar.append(btn("🗺️ На карте", () => { box.close(); map.setView([t.lat, t.lng], 15); const m = markers.get(pointKey(t)); if (m) m.marker.openPopup(); }));
-              btnBar.append(btn("✓ Подтвердить", async () => { if (!confirm("Подтвердить выполнение?")) return; await api(`tasks/${t.id}/remove`, {}); sounds.complete(); box.close(); await refresh(); }));
+              btnBar.append(btn("✓ Подтвердить", async () => { if (!confirm("Подтвердить выполнение?")) return; await api("tasks/" + t.id + "/remove", {}); sounds.complete(); box.close(); await refresh(); }));
             }
             if (btnBar.children.length) row.append(btnBar);
             c.append(row);
@@ -681,7 +621,6 @@
       renderSection("📝 Заданные мной", myCreated);
       if (other.length) renderSection("🌍 Другие задания", other);
     }
-
     async function refresh() {
       const version = ++refreshVersion;
       try {
@@ -711,7 +650,6 @@
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
       }
     }
-
     $("account").onclick = requireUser(accountPanel);
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);

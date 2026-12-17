@@ -276,7 +276,6 @@ def state():
             ORDER BY t.id DESC
         """, (uid, uid))
         tasks = cur.fetchall()
-        # Информация о партнёре
         partner_info = None
         partner_nearby = False
         if me["partner_id"]:
@@ -337,8 +336,6 @@ def state():
         partner_nearby=partner_nearby,
     )
 
-
-# ===== ПАРТНЁР: API =====
 
 @app.get("/api/partner/code")
 @auth
@@ -410,8 +407,6 @@ def unlink_partner():
         conn.commit()
     return jsonify(ok=True)
 
-
-# ===== СТАРЫЕ API (друзья, задания, локация) =====
 
 @app.post("/api/friends")
 @auth
