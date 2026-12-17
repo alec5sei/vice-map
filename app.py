@@ -502,7 +502,7 @@ def create_task():
     if type(assignee) is not int:
         abort(400, "Выберите исполнителя.")
     task_type = request.json.get("type")
-    if task_type not in ("delivery", "pickup", "reach", "talk"):
+    if task_type not in ("delivery", "pickup", "reach", "talk", "date"):
         abort(400, "Неверный тип задания.")
     title = text_field("title", 1, 180, "Описание")
     hearts = request.json.get("hearts")
@@ -655,6 +655,98 @@ def remove_task(task_id):
         abort(403, "Недоступно.")
     return jsonify(ok=True)
 
+@app.post("/api/tasks/<int:task_id>/date-arrive")
+@auth
+def date_arrive(task_id):
+    """Игрок сообщает, что прибыл на свидание"""
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        # Проверяем что задание типа date и этот игрок — участник
+        cur.execute("""
+            SELECT t.*, u.partner_id 
+            FROM tasks t 
+            JOIN users u ON u.id = t.owner
+            WHERE t.id = %s AND t.type = 'date' AND (t.owner = %s OR t.assignee = %s)
+        """, (task_id, uid, uid))
+        task = cur.fetchone()
+        if not task:
+            cur.close()
+            abort(404, "Свидание не найдено")
+        if task["status"] != "accepted":
+            cur.close()
+            abort(400, "Свидание не принято")
+        
+        # Получаем координаты обоих партнёров
+        partner_id = task["partner_id"]
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (partner_id,))
+        partner = cur.fetchone()
+        
+        if not me["lat"] or not me["lng"] or not partner["lat"] or not partner["lng"]:
+            cur.close()
+            abort(400, "Нужно опубликовать позицию")
+        
+        # Проверяем расстояние от обоих до точки свидания
+        dist_me = distance_meters(me["lat"], me["lng"], task["lat"], task["lng"])
+        dist_partner = distance_meters(partner["lat"], partner["lng"], task["lat"], task["lng"])
+        
+        if dist_me > 50:
+            cur.close()
+            abort(400, f"Вы слишком далеко от точки ({int(dist_me)}м). Нужно < 50м")
+        if dist_partner > 50:
+            cur.close()
+            abort(400, "Партнёр ещё не дошёл до точки")
+        
+        # Оба на месте — засчитываем свидание!
+        hearts = task["hearts"] * 3  # Тройная награда
+        cur.execute("""
+            UPDATE tasks SET status = 'done', done = 1, hearts = %s 
+            WHERE id = %s
+        """, (hearts, task_id))
+        # Начисляем сердца обоим
+        cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
+        cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, partner_id))
+        conn.commit()
+        cur.close()
+    else:
+        # SQLite версия
+        cur = conn.execute("""
+            SELECT t.*, u.partner_id 
+            FROM tasks t 
+            JOIN users u ON u.id = t.owner
+            WHERE t.id = ? AND t.type = 'date' AND (t.owner = ? OR t.assignee = ?)
+        """, (task_id, uid, uid))
+        task = cur.fetchone()
+        if not task:
+            abort(404, "Свидание не найдено")
+        if task["status"] != "accepted":
+            abort(400, "Свидание не принято")
+        
+        partner_id = task["partner_id"]
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
+        partner = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (partner_id,)).fetchone()
+        
+        if not me["lat"] or not me["lng"] or not partner["lat"] or not partner["lng"]:
+            abort(400, "Нужно опубликовать позицию")
+        
+        dist_me = distance_meters(me["lat"], me["lng"], task["lat"], task["lng"])
+        dist_partner = distance_meters(partner["lat"], partner["lng"], task["lat"], task["lng"])
+        
+        if dist_me > 50:
+            abort(400, f"Вы слишком далеко от точки ({int(dist_me)}м). Нужно < 50м")
+        if dist_partner > 50:
+            abort(400, "Партнёр ещё не дошёл до точки")
+        
+        hearts = task["hearts"] * 3
+        conn.execute("UPDATE tasks SET status = 'done', done = 1, hearts = ? WHERE id = ?", (hearts, task_id))
+        conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, uid))
+        conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, partner_id))
+        conn.commit()
+    
+    return jsonify(ok=True, hearts_earned=hearts)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
