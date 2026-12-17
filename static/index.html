@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Vice Atlas</title>
+  <title>WORLD MISSIONS</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -136,7 +136,7 @@
   <div id="map"></div>
   <div id="radar"><div id="radar-map"></div></div>
   <div id="hud">
-    <div class="brand">VICE <span>ATLAS</span></div>
+    <div class="brand">WORLD <span>MISSIONS</span></div>
     <div id="who">Гость</div>
     <div id="cash-display" hidden>💵 0₽</div>
     <div id="hearts-display" hidden>❤️ 0</div>
@@ -215,11 +215,11 @@
     let selectedBizType = null;
 
     const BUSINESS_TYPES = {
-      kiosk: { title: "📰 Киоск", price: 0, income: 50 },
-      cafe: { title: "☕ Кофейня", price: 0, income: 150 },
-      fastfood: { title: "🍔 Фастфуд", price: 0, income: 350 },
-      shop: { title: "🏪 Магазин", price: 0, income: 800 },
-      office: { title: "🏢 Офис", price: 0, income: 2000 }
+      kiosk: { title: "📰 Киоск", price: 500, income: 50 },
+      cafe: { title: "☕ Кофейня", price: 1500, income: 150 },
+      fastfood: { title: "🍔 Фастфуд", price: 3500, income: 350 },
+      shop: { title: "🏪 Магазин", price: 8000, income: 800 },
+      office: { title: "🏢 Офис", price: 20000, income: 2000 }
     };
 
     const SHOP_ITEMS = {
@@ -472,13 +472,14 @@
 
     function buyBizPanel() {
       preselectedType = null;
-      const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
+      const c = panel("🏪 Купить бизнес");
       c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
       const bizGrid = el("div", undefined, "biz-grid");
       selectedBizType = null;
       for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
         const opt = el("div", undefined, "biz-option");
-        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">БЕСПЛАТНО · ' + bt.income + '₽/10мин</span>';
+        const bizPrice = bt.price === 0 ? 'БЕСПЛАТНО' : bt.price + '₽';
+        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">' + bizPrice + ' · ' + bt.income + '₽/10мин</span>';
         opt.onclick = () => {
           bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
           opt.classList.add("selected");
@@ -666,7 +667,8 @@
       c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
       const infoBox = el("div", bt.title);
       infoBox.className = "biz-card";
-      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: БЕСПЛАТНО (тест)</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
+      const priceText = bt.price === 0 ? 'БЕСПЛАТНО' : bt.price + '₽';
+      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + priceText + '</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
       c.append(infoBox);
       c.append(btn("🏪 Купить бизнес", async () => {
         await api("businesses/0/buy", { type: selectedBizType, lat, lng });
