@@ -25,25 +25,22 @@
     body {
       margin: 0; color: #fff; background: #05020a;
       font: 15px/1.45 system-ui, -apple-system, sans-serif;
-      font-family: 'Segoe UI', system-ui, sans-serif;
     }
     #map { position: fixed; inset: 0; background: #0a0a15; }
-    .leaflet-tile-pane {
-      filter: saturate(1.3) contrast(1.1) brightness(0.9);
-    }
+    
     #hud {
       position: fixed; z-index: 600; top: 14px; left: 14px;
       max-width: calc(100vw - 28px); padding: 12px 15px;
       border: 2px solid var(--neon-pink); border-radius: 12px;
       background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(10px);
-      box-shadow: 0 0 20px rgba(255, 45, 149, 0.5), inset 0 0 10px rgba(255, 45, 149, 0.2);
+      box-shadow: 0 0 20px rgba(255, 45, 149, 0.5);
     }
     .brand {
       font-size: 24px; font-weight: 900; font-style: italic;
       letter-spacing: .08em; color: var(--neon-pink);
-      text-shadow: 0 0 10px var(--neon-pink), 0 0 20px var(--neon-pink);
+      text-shadow: 0 0 10px var(--neon-pink);
     }
-    .brand span { color: var(--neon-mint); text-shadow: 0 0 10px var(--neon-mint), 0 0 20px var(--neon-mint); }
+    .brand span { color: var(--neon-mint); text-shadow: 0 0 10px var(--neon-mint); }
     .bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     #who { margin-left: 5px; color: #fff; font-weight: 600; text-shadow: 0 0 8px var(--neon-mint); }
     #hearts-display { 
@@ -57,36 +54,18 @@
     button {
       cursor: pointer; border: 1px solid var(--neon-mint);
       background: rgba(0, 240, 255, 0.1); color: var(--neon-mint); 
-      transition: 0.2s; text-shadow: 0 0 5px var(--neon-mint);
+      transition: 0.2s;
     }
-    button:hover, button:focus-visible { 
-      background: rgba(0, 240, 255, 0.25); 
-      box-shadow: 0 0 15px var(--neon-mint);
-    }
+    button:hover { background: rgba(0, 240, 255, 0.25); box-shadow: 0 0 15px var(--neon-mint); }
     button.primary {
       background: var(--neon-pink); color: #fff;
       border-color: var(--neon-pink); font-weight: 750;
-      text-shadow: 0 0 8px #fff;
     }
-    button.primary:hover { 
-      background: #ff4da6; 
-      box-shadow: 0 0 20px var(--neon-pink);
-    }
+    button.primary:hover { background: #ff4da6; box-shadow: 0 0 20px var(--neon-pink); }
     button:disabled { opacity: .55; cursor: wait; }
-    button.active-track { 
-      background: var(--neon-green); color: #000; 
-      border-color: var(--neon-green); font-weight: 700;
-      text-shadow: none;
-    }
-    button.accept { 
-      background: var(--neon-mint); color: #000; 
-      border-color: var(--neon-mint); font-weight: 700;
-      text-shadow: none;
-    }
-    button.decline { 
-      background: var(--neon-orange); color: #fff; 
-      border-color: var(--neon-orange); font-weight: 700;
-    }
+    button.active-track { background: var(--neon-green); color: #000; border-color: var(--neon-green); font-weight: 700; }
+    button.accept { background: var(--neon-mint); color: #000; border-color: var(--neon-mint); font-weight: 700; }
+    button.decline { background: var(--neon-orange); color: #fff; border-color: var(--neon-orange); font-weight: 700; }
     input, select {
       width: 100%; background: rgba(0,0,0,0.6); color: white;
       border: 1px solid var(--neon-mint);
@@ -112,13 +91,12 @@
       border-radius: 10px; background: rgba(10, 5, 20, 0.95); text-align: center;
       border: 2px solid var(--neon-mint); font-weight: 600;
       box-shadow: 0 0 20px var(--neon-mint);
-      color: var(--neon-mint); text-shadow: 0 0 5px var(--neon-mint);
+      color: var(--neon-mint);
     }
     #notice { bottom: 88px; border-color: var(--neon-pink); color: var(--neon-pink); box-shadow: 0 0 20px var(--neon-pink); }
     #pick { bottom: 35px; }
     [hidden] { display: none !important; }
     
-        /* МАРКЕРЫ — БЕЗ CSS-АНИМАЦИЙ! */
     .marker {
       display: grid; place-items: center;
       border-radius: 50%;
@@ -132,126 +110,56 @@
       font-size: 18px; color: #181020;
       font-weight: 900;
     }
-    .marker.delivery .marker-inner { 
-      background: var(--neon-orange); 
-      box-shadow: 0 0 15px var(--neon-orange), 0 0 30px var(--neon-orange);
-    }
-    .marker.pickup .marker-inner { 
-      background: var(--neon-mint); 
-      box-shadow: 0 0 15px var(--neon-mint), 0 0 30px var(--neon-mint);
-    }
-    .marker.reach .marker-inner { 
-      background: var(--neon-yellow); 
-      box-shadow: 0 0 15px var(--neon-yellow), 0 0 30px var(--neon-yellow);
-    }
-    .marker.talk .marker-inner { 
-      background: var(--neon-purple); color: #fff;
-      box-shadow: 0 0 15px var(--neon-purple), 0 0 30px var(--neon-purple);
-    }
-    .marker.friend .marker-inner { 
-      background: var(--neon-mint); 
-      box-shadow: 0 0 15px var(--neon-mint), 0 0 30px var(--neon-mint);
-    }
-    .marker.self .marker-inner { 
-      background: var(--neon-pink); color: #fff;
-      box-shadow: 0 0 15px var(--neon-pink), 0 0 30px var(--neon-pink);
-    }
-    /* Принятое задание — БЕЗ анимации! Анимация будет через L.circleMarker */
-    .marker.accepted .marker-inner {
-      background: var(--neon-green);
-      box-shadow: 0 0 20px var(--neon-green), 0 0 40px var(--neon-green);
-    }
-    .marker.done .marker-inner {
-      background: #888;
-      box-shadow: 0 0 10px #888;
-    }
+    .marker.delivery .marker-inner { background: var(--neon-orange); box-shadow: 0 0 15px var(--neon-orange); }
+    .marker.pickup .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
+    .marker.reach .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 15px var(--neon-yellow); }
+    .marker.talk .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 15px var(--neon-purple); }
+    .marker.friend .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
+    .marker.self .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 15px var(--neon-pink); }
+    .marker.accepted .marker-inner { background: var(--neon-green); box-shadow: 0 0 20px var(--neon-green); }
+    .marker.done .marker-inner { background: #888; box-shadow: 0 0 10px #888; }
     
-    .type-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0;
-    }
+    .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
     .type-option {
       background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px;
       padding: 12px; text-align: center; cursor: pointer; transition: 0.2s;
     }
-    .type-option:hover { border-color: var(--neon-mint); box-shadow: 0 0 10px var(--neon-mint); }
-    .type-option.selected { 
-      border-color: var(--neon-pink); 
-      background: rgba(255, 45, 149, 0.2);
-      box-shadow: 0 0 15px var(--neon-pink);
-    }
+    .type-option:hover { border-color: var(--neon-mint); }
+    .type-option.selected { border-color: var(--neon-pink); background: rgba(255, 45, 149, 0.2); }
     .type-option .icon { font-size: 28px; display: block; margin-bottom: 4px; }
     .type-option .label { font-size: 13px; font-weight: 600; color: #fff; }
     
-    /* ВЫБОР СЕРДЕЧЕК */
-    .hearts-selector {
-      display: flex; gap: 8px; justify-content: center; margin: 12px 0;
-    }
+    .hearts-selector { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
     .heart-btn {
       font-size: 28px; cursor: pointer; background: none; border: 2px solid var(--line);
       border-radius: 8px; padding: 4px 8px; transition: 0.2s;
       filter: grayscale(100%) opacity(0.4);
     }
-    .heart-btn.selected {
-      filter: none;
-      border-color: var(--neon-pink);
-      box-shadow: 0 0 15px var(--neon-pink);
-      transform: scale(1.15);
-    }
+    .heart-btn.selected { filter: none; border-color: var(--neon-pink); box-shadow: 0 0 15px var(--neon-pink); transform: scale(1.15); }
     .heart-btn:hover { filter: none; transform: scale(1.1); }
     
     .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: rgba(10, 5, 20, 0.95); color: white; 
-      border: 2px solid var(--neon-pink);
-      box-shadow: 0 0 20px rgba(255, 45, 149, 0.5);
+      background: rgba(10, 5, 20, 0.95); color: white; border: 2px solid var(--neon-pink);
     }
-    .leaflet-popup-content {
-      font: 14px/1.4 system-ui; overflow-wrap: anywhere;
-      max-height: 45dvh; overflow-y: auto; margin: 12px;
-    }
+    .leaflet-popup-content { font: 14px/1.4 system-ui; overflow-wrap: anywhere; max-height: 45dvh; overflow-y: auto; margin: 12px; }
     .error { color: #ff6b9d; font-size: 13px; margin-top: 8px; }
     .route-info {
       background: rgba(255, 204, 0, 0.15); border: 2px solid var(--gta-route); 
       border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px;
-      color: var(--gta-route); text-shadow: 0 0 5px var(--gta-route);
+      color: var(--gta-route);
     }
-    .route-info strong { color: var(--gta-route); }
-    .hearts-reward {
-      color: var(--neon-pink); font-weight: 700;
-      text-shadow: 0 0 8px var(--neon-pink);
-    }
+    .hearts-reward { color: var(--neon-pink); font-weight: 700; }
     
-    /* МИНИ-КАРТА (РАДАР) */
     #radar {
       position: fixed; z-index: 500; bottom: 20px; right: 20px;
       width: 180px; height: 180px;
       border: 3px solid var(--neon-mint);
       border-radius: 50%;
       overflow: hidden;
-      box-shadow: 0 0 25px var(--neon-mint), inset 0 0 20px rgba(0, 240, 255, 0.3);
+      box-shadow: 0 0 25px var(--neon-mint);
       background: #000;
     }
-    #radar::before {
-      content: '';
-      position: absolute; top: 0; left: 50%;
-      width: 2px; height: 100%;
-      background: rgba(0, 240, 255, 0.3);
-      transform: translateX(-50%);
-      z-index: 10;
-      pointer-events: none;
-    }
-    #radar::after {
-      content: '';
-      position: absolute; top: 50%; left: 0;
-      width: 100%; height: 2px;
-      background: rgba(0, 240, 255, 0.3);
-      transform: translateY(-50%);
-      z-index: 10;
-      pointer-events: none;
-    }
     #radar-map { width: 100%; height: 100%; }
-    #radar .leaflet-tile-pane {
-      filter: saturate(0.3) brightness(0.5) hue-rotate(180deg);
-    }
     #radar .leaflet-control-zoom { display: none; }
     
     #mapStyleSwitcher {
@@ -265,8 +173,7 @@
     #mapStyleSwitcher select {
       background: rgba(0,0,0,0.6); color: var(--neon-mint);
       border: 1px solid var(--neon-mint); border-radius: 8px;
-      padding: 6px 10px; font-size: 13px;
-      width: auto; min-width: 140px;
+      padding: 6px 10px; font-size: 13px; width: auto; min-width: 140px;
     }
     
     @media (max-width: 560px) {
@@ -296,9 +203,9 @@
 
   <div id="mapStyleSwitcher">
     🗺️ <select id="mapStyleSelect">
-  <option value="opentopo">Topo</option>
-  <option value="osm">Обычная (OSM)</option>
-</select>
+      <option value="opentopo">GTA San Andreas (Topo)</option>
+      <option value="osm">Обычная (OSM)</option>
+    </select>
   </div>
 
   <div id="pick" hidden>Нажмите на точку карты <button id="cancelPick" style="margin-left:10px; padding: 4px 8px; font-size: 12px;">Отмена</button></div>
@@ -311,24 +218,23 @@
     const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([55.75, 37.61], 10);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     
-    // РАДАР (мини-карта)
-const radarMap = L.map("radar-map", {
-  zoomControl: false, attributionControl: false,
-  dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
-  boxZoom: false, tap: false, touchZoom: false, keyboard: false
-}).setView([55.75, 37.61], 13);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19
-}).addTo(radarMap);
+    // РАДАР
+    const radarMap = L.map("radar-map", {
+      zoomControl: false, attributionControl: false,
+      dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+      boxZoom: false, tap: false, touchZoom: false, keyboard: false
+    }).setView([55.75, 37.61], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(radarMap);
+    const radarMarkers = new Map();
     
     const tileLayers = {
-  opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenTopoMap', maxZoom: 17
-  }),
-  osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap', maxZoom: 19
-  })
-};
+      opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenTopoMap', maxZoom: 17
+      }),
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap', maxZoom: 19
+      })
+    };
     
     let currentLayer = tileLayers.opentopo;
     currentLayer.addTo(map);
@@ -353,30 +259,22 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     const markers = new Map();
     let currentRouteLayer = null;
     let currentRouteTaskId = null;
-    let pulseCircles = new Map(); // Пульсирующие круги для принятых заданий
-    let pulseAnimFrame = null;    // ID анимации
+    let mapCenteredOnUser = false;
 
-
-    // ===== ЗВУКОВЫЕ ЭФФЕКТЫ (Web Audio API) =====
+    // ЗВУКИ
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
-    function getAudio() {
-      if (!audioCtx) audioCtx = new AudioCtx();
-      return audioCtx;
-    }
+    function getAudio() { if (!audioCtx) audioCtx = new AudioCtx(); return audioCtx; }
     function playTone(freq, duration, type = 'sine', volume = 0.15) {
       try {
         const ctx = getAudio();
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = type;
-        osc.frequency.value = freq;
+        osc.type = type; osc.frequency.value = freq;
         gain.gain.setValueAtTime(volume, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + duration);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + duration);
       } catch(e) {}
     }
     const sounds = {
@@ -471,12 +369,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           await refresh();
         }, isPrimary ? "primary" : ""));
       }
-      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Новый игрок получает 10 ❤️", "muted"));
+      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Новый игрок получает 0 ❤️", "muted"));
     }
     
-    function requireUser(action) {
-      return () => state ? action() : authPanel();
-    }
+    function requireUser(action) { return () => state ? action() : authPanel(); }
     
     function stopPick() {
       picking = false;
@@ -547,10 +443,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         btnEl.classList.remove("active-track");
         notice("Живое отслеживание остановлено");
       } else {
-        if (!navigator.geolocation) {
-          showError("Геолокация недоступна в этом браузере.");
-          return;
-        }
+        if (!navigator.geolocation) { showError("Геолокация недоступна."); return; }
         btnEl.textContent = "📡 Запрос координат...";
         btnEl.disabled = true;
         watchId = navigator.geolocation.watchPosition(
@@ -562,11 +455,8 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
               btnEl.disabled = false;
               await refresh();
               const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-              if (activeTask && currentRouteLayer) {
-                showRouteForTask(activeTask);
-              }
+              if (activeTask && currentRouteLayer) showRouteForTask(activeTask);
             } catch (e) {
-              console.error("Ошибка отправки позиции", e);
               btnEl.textContent = "📡 Ошибка сети";
               btnEl.disabled = false;
             }
@@ -615,14 +505,8 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     
     function startTask() {
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-      if (activeTask) {
-        notice("⚠️ У вас уже есть принятое задание.");
-        return;
-      }
-      if (!state.links.some(p => p.accepted)) {
-        notice("Нужен хотя бы один подтверждённый друг.");
-        return friendsPanel();
-      }
+      if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
+      if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
       picking = true;
       map.closePopup();
       $("pick").hidden = false;
@@ -655,7 +539,6 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       const title = field(c, "Описание задания");
       title.placeholder = "Например: отвезти посылку на ул. Ленина";
       
-      // ВЫБОР СЕРДЕЧЕК
       const heartsLabel = el("label", "Награда исполнителю (❤️)");
       const heartsSelector = el("div", undefined, "hearts-selector");
       let selectedHearts = 1;
@@ -663,7 +546,6 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         const hb = el("button", "❤️".repeat(i), "heart-btn" + (i === 1 ? " selected" : ""));
         hb.type = "button";
         hb.onclick = () => {
-          if (i > state.me.hearts) return;
           heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected"));
           hb.classList.add("selected");
           selectedHearts = i;
@@ -686,10 +568,8 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       c.append(btn("Разместить метку", async () => {
         if (!title.value.trim()) throw new Error("Введите описание задания");
         await api("tasks", {
-          type: selectedType,
-          title: title.value, 
-          hearts: selectedHearts,
-          assignee: Number(select.value), 
+          type: selectedType, title: title.value, 
+          hearts: selectedHearts, assignee: Number(select.value), 
           lat, lng
         });
         box.close();
@@ -719,107 +599,32 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       try {
         let userLat, userLng;
         if (state.me.lat && state.me.lng) {
-          userLat = state.me.lat;
-          userLng = state.me.lng;
+          userLat = state.me.lat; userLng = state.me.lng;
         } else {
-          const pos = await new Promise((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(
-              p => resolve(p.coords),
-              reject,
-              {timeout: 10000}
-            );
-          });
-          userLat = pos.latitude;
-          userLng = pos.longitude;
+          const pos = await new Promise((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000})
+          );
+          userLat = pos.latitude; userLng = pos.longitude;
         }
         const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
         const response = await fetch(url);
         const data = await response.json();
-        if (data.code !== "Ok" || !data.routes.length) {
-          notice("⚠️ Не удалось построить маршрут");
-          return;
-        }
+        if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
         const route = data.routes[0];
         const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
         const distanceKm = (route.distance / 1000).toFixed(1);
         const durationMin = Math.round(route.duration / 60);
         removeRoute();
-        // GTA-стиль маршрута: жёлтая толстая линия с пунктиром
         currentRouteLayer = L.polyline(coordinates, {
-          color: "#ffcc00",
-          weight: 6,
-          opacity: 0.95,
-          dashArray: '10, 8',
-          lineCap: 'round'
+          color: "#ffcc00", weight: 6, opacity: 0.95, dashArray: '10, 8', lineCap: 'round'
         }).addTo(map);
         currentRouteTaskId = task.id;
         map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
         sounds.accept();
         notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
-      } catch (e) {
-        notice("Ошибка маршрута: " + e.message);
-      }
+      } catch (e) { notice("Ошибка маршрута: " + e.message); }
     }
-    // ===== ПУЛЬСАЦИЯ ЧЕРЕЗ JS (не CSS!) =====
-    function startPulseForTask(taskId, lat, lng) {
-      // Удаляем старый круг если есть
-      if (pulseCircles.has(taskId)) {
-        map.removeLayer(pulseCircles.get(taskId));
-        pulseCircles.delete(taskId);
-      }
-      // Создаём новый пульсирующий круг
-      const circle = L.circleMarker([lat, lng], {
-        radius: 20,
-        color: "#39ff14",
-        fillColor: "#39ff14",
-        fillOpacity: 0.3,
-        weight: 2,
-        opacity: 0.8
-      }).addTo(map);
-      pulseCircles.set(taskId, circle);
-      
-      // Запускаем анимацию если ещё не запущена
-      if (!pulseAnimFrame) {
-        let growing = true;
-        let radius = 20;
-        function animate() {
-          if (growing) {
-            radius += 0.5;
-            if (radius >= 35) growing = false;
-          } else {
-            radius -= 0.5;
-            if (radius <= 20) growing = true;
-          }
-          pulseCircles.forEach(c => {
-            c.setRadius(radius);
-            c.setStyle({ fillOpacity: 0.3 - (radius - 20) * 0.02 });
-          });
-          pulseAnimFrame = requestAnimationFrame(animate);
-        }
-        pulseAnimFrame = requestAnimationFrame(animate);
-      }
-    }
-    
-    function stopPulseForTask(taskId) {
-      if (pulseCircles.has(taskId)) {
-        map.removeLayer(pulseCircles.get(taskId));
-        pulseCircles.delete(taskId);
-      }
-      // Если кругов не осталось — останавливаем анимацию
-      if (pulseCircles.size === 0 && pulseAnimFrame) {
-        cancelAnimationFrame(pulseAnimFrame);
-        pulseAnimFrame = null;
-      }
-    }
-    
-    function clearAllPulses() {
-      pulseCircles.forEach(c => map.removeLayer(c));
-      pulseCircles.clear();
-      if (pulseAnimFrame) {
-        cancelAnimationFrame(pulseAnimFrame);
-        pulseAnimFrame = null;
-      }
-    }
+
     function popup(items) {
       const root = el("div");
       for (const item of items) {
@@ -834,11 +639,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча" };
-          const statusText = { 
-            pending: "⏳ Ожидает принятия", 
-            accepted: "✅ Принято · в выполнении", 
-            done: "✓ Выполнено · ждёт проверки" 
-          };
+          const statusText = { pending: "⏳ Ожидает принятия", accepted: "✅ Принято · в выполнении", done: "✓ Выполнено · ждёт проверки" };
           row.append(
             el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title),
             el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"),
@@ -863,9 +664,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
               const routeInfo = el("div", undefined, "route-info");
               routeInfo.innerHTML = `<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии`;
               row.append(routeInfo);
-              row.append(btn("🗺️ Показать маршрут", async () => {
-                await showRouteForTask(t);
-              }));
+              row.append(btn("🗺️ Показать маршрут", async () => { await showRouteForTask(t); }));
               row.append(btn("🚫 Отказаться", async () => {
                 if (!confirm("Отказаться от задания?")) return;
                 await api(`tasks/${t.id}/decline`, {});
@@ -897,11 +696,9 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       return root;
     }
     
-    function pointKey(p) {
-      return `${p.lat.toFixed(6)}:${p.lng.toFixed(6)}`;
-    }
+    function pointKey(p) { return `${p.lat.toFixed(6)}:${p.lng.toFixed(6)}`; }
     
-        function draw() {
+    function draw() {
       const groups = new Map();
       function add(kind, data) {
         const key = pointKey(data);
@@ -913,32 +710,19 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         if (p.lat !== null) add("person", p);
       }
       
-      // Удаляем маркеры, которых больше нет
       for (const [key, entry] of markers) {
-        if (!groups.has(key)) {
-          entry.marker.remove();
-          markers.delete(key);
-        }
+        if (!groups.has(key)) { entry.marker.remove(); markers.delete(key); }
       }
-      
-      // Собираем ID принятых заданий для пульсации
-      const acceptedTaskIds = new Set();
       
       for (const [key, items] of groups) {
         const first = items[0], data = first.data;
         const tasks = items.filter(i => i.kind === "task");
-        
         let cls = "reach", glyph = "📍";
         if (tasks.length) {
           const firstTask = first.data;
-          if (firstTask.status === "done") {
-            cls = "done";
-            glyph = "✓";
-          } else if (firstTask.status === "accepted") {
-            cls = "accepted";
-            glyph = "▶";
-            acceptedTaskIds.add(firstTask.id);
-          } else {
+          if (firstTask.status === "done") { cls = "done"; glyph = "✓"; }
+          else if (firstTask.status === "accepted") { cls = "accepted"; glyph = "▶"; }
+          else {
             cls = firstTask.type || "reach";
             glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
           }
@@ -946,21 +730,16 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           cls = data.id === state.me.id ? "self" : "friend";
           glyph = data.id === state.me.id ? "Я" : "●";
         }
-        
         if (items.length > 1) glyph = String(items.length);
-        
-        const title = items.length > 1 ? `Объектов: ${items.length}`
-          : first.kind === "task" ? first.data.title : data.name;
+        const title = items.length > 1 ? `Объектов: ${items.length}` : first.kind === "task" ? first.data.title : data.name;
         
         const existing = markers.get(key);
-        
         if (existing && existing.cls === cls && existing.glyph === glyph) {
           existing.marker.setLatLng([data.lat, data.lng]);
           existing.marker.setPopupContent(() => popup(items));
           existing.data = data;
         } else {
           if (existing) existing.marker.remove();
-          
           const marker = L.marker([data.lat, data.lng], {
             icon: L.divIcon({
               className: "marker " + cls, 
@@ -969,37 +748,13 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             }),
             title, alt: title, riseOnHover: true
           }).addTo(map).bindPopup(() => popup(items));
-          
           markers.set(key, { marker, cls, glyph, data });
         }
       }
       
-      // Обновляем пульсирующие круги
-      // Удаляем круги для заданий, которые больше не приняты
-      pulseCircles.forEach((circle, taskId) => {
-        if (!acceptedTaskIds.has(taskId)) {
-          map.removeLayer(circle);
-          pulseCircles.delete(taskId);
-        }
-      });
-      // Добавляем круги для новых принятых заданий
-      for (const t of state.tasks) {
-        if (t.status === "accepted" && !pulseCircles.has(t.id)) {
-          startPulseForTask(t.id, t.lat, t.lng);
-        }
-      }
-      // Останавливаем анимацию если нет принятых заданий
-      if (acceptedTaskIds.size === 0 && pulseAnimFrame) {
-        cancelAnimationFrame(pulseAnimFrame);
-        pulseAnimFrame = null;
-      }
-      
-      // Радар (без изменений)
+      // Обновляем радар
       radarMarkers.forEach((m, key) => {
-        if (!groups.has(key)) {
-          radarMap.removeLayer(m);
-          radarMarkers.delete(key);
-        }
+        if (!groups.has(key)) { radarMap.removeLayer(m); radarMarkers.delete(key); }
       });
       for (const [key, items] of groups) {
         if (radarMarkers.has(key)) continue;
@@ -1027,6 +782,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         }).addTo(radarMap);
         radarMarkers.set(key, m);
       }
+      // Центрируем радар на игроке
       if (state.me && state.me.lat !== null) {
         radarMap.setView([state.me.lat, state.me.lng], 15);
       }
@@ -1054,62 +810,56 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       }
     }
     
-let mapCenteredOnUser = false;
-
-async function refresh() {
-  const version = ++refreshVersion;
-  try {
-    const result = await api("state");
-    if (version !== refreshVersion) return;
-    state = result;
-    
-    // Если пользователь не вошёл — показываем панель входа
-    if (!state.me) {
-      $("who").textContent = "Гость";
-      $("hearts-display").hidden = true;
-      $("newTask").hidden = true;
-      $("addFriend").hidden = true;
-      $("friendsBtn").hidden = true;
-      $("account").textContent = "Войти";
-      return;
+    async function refresh() {
+      const version = ++refreshVersion;
+      try {
+        const result = await api("state");
+        if (version !== refreshVersion) return;
+        state = result;
+        
+        if (!state.me) {
+          $("who").textContent = "Гость";
+          $("hearts-display").hidden = true;
+          $("newTask").hidden = true;
+          $("addFriend").hidden = true;
+          $("friendsBtn").hidden = true;
+          $("account").textContent = "Войти";
+          return;
+        }
+        
+        draw();
+        
+        // Центрируем карту на игроке при первом входе
+        if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
+          map.setView([state.me.lat, state.me.lng], 15);
+          mapCenteredOnUser = true;
+        }
+      } catch (e) {
+        if (version !== refreshVersion) return;
+        if (e.status === 401) {
+          state = null;
+          mapCenteredOnUser = false;
+          $("who").textContent = "Гость";
+          $("hearts-display").hidden = true;
+          $("newTask").hidden = true;
+          $("addFriend").hidden = true;
+          $("friendsBtn").hidden = true;
+          $("account").textContent = "Войти";
+          authPanel();
+        } else {
+          notice("Не удалось обновить карту: " + (e.message || "ошибка сети"));
+        }
+      }
     }
     
-    draw();
-    
-    // Центрируем карту на игроке при первом входе
-    if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
-      map.setView([state.me.lat, state.me.lng], 15);
-      mapCenteredOnUser = true;
-    }
-  } catch (e) {
-    if (version !== refreshVersion) return;
-    if (e.status === 401) {
-      state = null;
-      mapCenteredOnUser = false;
-      $("who").textContent = "Гость";
-      $("hearts-display").hidden = true;
-      $("newTask").hidden = true;
-      $("addFriend").hidden = true;
-      $("friendsBtn").hidden = true;
-      $("account").textContent = "Войти";
-      authPanel();
-    } else {
-      notice("Не удалось обновить карту: " + (e.message || "ошибка сети"));
-    }
-  }
-}    
     $("account").onclick = requireUser(accountPanel);
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
     
     refresh();
-    setInterval(() => {
-      if (state && !document.hidden) refresh();
-    }, 4000);
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) refresh();
-    });
+    setInterval(() => { if (state && !document.hidden) refresh(); }, 4000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   </script>
 </body>
 </html>
