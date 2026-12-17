@@ -511,32 +511,64 @@ def create_task():
     lat, lng = coordinates()
     reward_str = "❤️" * hearts
     conn = db()
-    if USE_POSTGRES:
-        cur = conn.cursor()
-        cur.execute("""
-            SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1
-        """, pair(uid, assignee))
-        friend = cur.fetchone()
-        if not friend:
+    
+    # Для свидания — проверяем партнёра, а не друга
+    if task_type == "date":
+        if USE_POSTGRES:
+            cur = conn.cursor()
+            cur.execute("SELECT partner_id FROM users WHERE id=%s", (uid,))
+            me = cur.fetchone()
+            if not me or not me["partner_id"]:
+                cur.close()
+                abort(403, "Нужно сначала связаться с партнёром.")
+            if me["partner_id"] != assignee:
+                cur.close()
+                abort(403, "Исполнителем свидания может быть только ваш партнёр.")
+            cur.execute("""
+                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+            conn.commit()
             cur.close()
-            abort(403, "Только для друзей.")
-        cur.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
-        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
-        conn.commit()
-        cur.close()
+        else:
+            me = conn.execute("SELECT partner_id FROM users WHERE id=?", (uid,)).fetchone()
+            if not me or not me["partner_id"]:
+                abort(403, "Нужно сначала связаться с партнёром.")
+            if me["partner_id"] != assignee:
+                abort(403, "Исполнителем свидания может быть только ваш партнёр.")
+            conn.execute("""
+                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+                VALUES(?,?,?,?,?,?,?,?,'pending')
+            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+            conn.commit()
     else:
-        friend = conn.execute("""
-            SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1
-        """, pair(uid, assignee)).fetchone()
-        if not friend:
-            abort(403, "Только для друзей.")
-        conn.execute("""
-            INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-            VALUES(?,?,?,?,?,?,?,?,'pending')
-        """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
-        conn.commit()
+        # Обычные задания — проверяем дружбу
+        if USE_POSTGRES:
+            cur = conn.cursor()
+            cur.execute("""
+                SELECT 1 FROM friendships WHERE a=%s AND b=%s AND accepted=1
+            """, pair(uid, assignee))
+            friend = cur.fetchone()
+            if not friend:
+                cur.close()
+                abort(403, "Только для друзей.")
+            cur.execute("""
+                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+            conn.commit()
+            cur.close()
+        else:
+            friend = conn.execute("""
+                SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1
+            """, pair(uid, assignee)).fetchone()
+            if not friend:
+                abort(403, "Только для друзей.")
+            conn.execute("""
+                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
+                VALUES(?,?,?,?,?,?,?,?,'pending')
+            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+            conn.commit()
     return jsonify(ok=True)
 
 
