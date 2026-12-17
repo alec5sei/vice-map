@@ -69,11 +69,11 @@ def distance_meters(lat1, lng1, lat2, lng2):
 
 
 BUSINESS_TYPES = {
-    "kiosk": {"title": "📰 Киоск", "price": 0, "income": 50, "interval": 600},
-    "cafe": {"title": "☕ Кофейня", "price": 0, "income": 150, "interval": 600},
-    "fastfood": {"title": "🍔 Фастфуд", "price": 0, "income": 350, "interval": 600},
-    "shop": {"title": "🏪 Магазин", "price": 0, "income": 800, "interval": 600},
-    "office": {"title": "🏢 Офис", "price": 0, "income": 2000, "interval": 600},
+    "kiosk": {"title": "📰 Киоск", "price": 500, "income": 50, "interval": 600},
+    "cafe": {"title": "☕ Кофейня", "price": 1500, "income": 150, "interval": 600},
+    "fastfood": {"title": "🍔 Фастфуд", "price": 3500, "income": 350, "interval": 600},
+    "shop": {"title": "🏪 Магазин", "price": 8000, "income": 800, "interval": 600},
+    "office": {"title": "🏢 Офис", "price": 20000, "income": 2000, "interval": 600},
 }
 
 SHOP_ITEMS = {
