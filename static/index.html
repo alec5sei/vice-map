@@ -457,6 +457,7 @@
     }
 
     function buyBizPanel() {
+      preselectedType = null;
       const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
       c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
       const bizGrid = el("div", undefined, "biz-grid");
@@ -643,8 +644,9 @@
       if (!picking && !pickingBiz) return;
       const pos = e.latlng.wrap();
       if (Math.abs(pos.lat) > 85.0511) return notice("Выберите точку ближе к центру карты.");
+      const isBiz = pickingBiz;
       stopPick();
-      if (pickingBiz) {
+      if (isBiz) {
         bizPanel(pos.lat, pos.lng);
       } else {
         taskPanel(pos.lat, pos.lng);
