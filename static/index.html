@@ -9,25 +9,18 @@
   <style>
     :root {
       color-scheme: dark;
-      --pink: #ff2d95;
-      --mint: #00f0ff;
-      --panel: #0a0514;
-      --line: #2a1540;
       --neon-pink: #ff2d95;
       --neon-mint: #00f0ff;
       --neon-yellow: #ffcc00;
       --neon-orange: #ff6600;
       --neon-purple: #b026ff;
       --neon-green: #39ff14;
-      --gta-route: #ffcc00;
+      --panel: #0a0514;
+      --line: #2a1540;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; color: #fff; background: #05020a;
-      font: 15px/1.45 system-ui, -apple-system, sans-serif;
-    }
+    body { margin: 0; color: #fff; background: #05020a; font: 15px/1.45 system-ui, sans-serif; }
     #map { position: fixed; inset: 0; background: #0a0a15; }
-    
     #hud {
       position: fixed; z-index: 600; top: 14px; left: 14px;
       max-width: calc(100vw - 28px); padding: 12px 15px;
@@ -35,81 +28,36 @@
       background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(10px);
       box-shadow: 0 0 20px rgba(255, 45, 149, 0.5);
     }
-    .brand {
-      font-size: 24px; font-weight: 900; font-style: italic;
-      letter-spacing: .08em; color: var(--neon-pink);
-      text-shadow: 0 0 10px var(--neon-pink);
-    }
+    .brand { font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: .08em; color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink); }
     .brand span { color: var(--neon-mint); text-shadow: 0 0 10px var(--neon-mint); }
     .bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     #who { margin-left: 5px; color: #fff; font-weight: 600; text-shadow: 0 0 8px var(--neon-mint); }
-    #hearts-display { 
-      margin-left: 8px; color: var(--neon-pink); font-weight: 700;
-      text-shadow: 0 0 8px var(--neon-pink); font-size: 16px;
-    }
+    #hearts-display { margin-left: 8px; color: var(--neon-pink); font-weight: 700; text-shadow: 0 0 8px var(--neon-pink); font-size: 16px; }
     #controls { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
-    button, input, select {
-      font: inherit; border-radius: 8px; padding: 8px 11px;
-    }
-    button {
-      cursor: pointer; border: 1px solid var(--neon-mint);
-      background: rgba(0, 240, 255, 0.1); color: var(--neon-mint); 
-      transition: 0.2s;
-    }
+    button, input, select { font: inherit; border-radius: 8px; padding: 8px 11px; }
+    button { cursor: pointer; border: 1px solid var(--neon-mint); background: rgba(0, 240, 255, 0.1); color: var(--neon-mint); transition: 0.2s; }
     button:hover { background: rgba(0, 240, 255, 0.25); box-shadow: 0 0 15px var(--neon-mint); }
-    button.primary {
-      background: var(--neon-pink); color: #fff;
-      border-color: var(--neon-pink); font-weight: 750;
-    }
+    button.primary { background: var(--neon-pink); color: #fff; border-color: var(--neon-pink); font-weight: 750; }
     button.primary:hover { background: #ff4da6; box-shadow: 0 0 20px var(--neon-pink); }
     button:disabled { opacity: .55; cursor: wait; }
     button.active-track { background: var(--neon-green); color: #000; border-color: var(--neon-green); font-weight: 700; }
     button.accept { background: var(--neon-mint); color: #000; border-color: var(--neon-mint); font-weight: 700; }
     button.decline { background: var(--neon-orange); color: #fff; border-color: var(--neon-orange); font-weight: 700; }
-    input, select {
-      width: 100%; background: rgba(0,0,0,0.6); color: white;
-      border: 1px solid var(--neon-mint);
-    }
+    input, select { width: 100%; background: rgba(0,0,0,0.6); color: white; border: 1px solid var(--neon-mint); }
     label { display: grid; gap: 4px; margin: 11px 0; }
-    dialog {
-      width: min(420px, calc(100vw - 26px));
-      max-height: 85dvh; padding: 20px; color: white;
-      background: var(--panel); border: 2px solid var(--neon-pink);
-      border-radius: 12px; overflow-y: auto;
-      box-shadow: 0 0 30px rgba(255, 45, 149, 0.5);
-    }
+    dialog { width: min(420px, calc(100vw - 26px)); max-height: 85dvh; padding: 20px; color: white; background: var(--panel); border: 2px solid var(--neon-pink); border-radius: 12px; overflow-y: auto; box-shadow: 0 0 30px rgba(255, 45, 149, 0.5); }
     dialog::backdrop { background: rgba(0,0,0,0.8); backdrop-filter: blur(4px); }
     h2 { margin: 0 0 15px; font-size: 21px; color: var(--neon-mint); text-shadow: 0 0 10px var(--neon-mint); }
     p { margin: 8px 0; }
     .muted, small { color: #b0a0c0; font-size: 13px; }
     .row { padding: 10px 0; border-top: 1px solid var(--line); }
     .row strong { overflow-wrap: anywhere; display: block; margin-bottom: 4px; }
-    #notice, #pick {
-      position: fixed; z-index: 800; left: 50%;
-      transform: translateX(-50%); width: max-content;
-      max-width: calc(100vw - 24px); padding: 10px 16px;
-      border-radius: 10px; background: rgba(10, 5, 20, 0.95); text-align: center;
-      border: 2px solid var(--neon-mint); font-weight: 600;
-      box-shadow: 0 0 20px var(--neon-mint);
-      color: var(--neon-mint);
-    }
+    #notice, #pick { position: fixed; z-index: 800; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); padding: 10px 16px; border-radius: 10px; background: rgba(10, 5, 20, 0.95); text-align: center; border: 2px solid var(--neon-mint); font-weight: 600; box-shadow: 0 0 20px var(--neon-mint); color: var(--neon-mint); }
     #notice { bottom: 88px; border-color: var(--neon-pink); color: var(--neon-pink); box-shadow: 0 0 20px var(--neon-pink); }
     #pick { bottom: 35px; }
     [hidden] { display: none !important; }
-    
-    .marker {
-      display: grid; place-items: center;
-      border-radius: 50%;
-      width: 40px; height: 40px;
-    }
-    .marker-inner {
-      display: grid; place-items: center;
-      width: 100%; height: 100%;
-      border-radius: 50%;
-      border: 2px solid white;
-      font-size: 18px; color: #181020;
-      font-weight: 900;
-    }
+    .marker { display: grid; place-items: center; border-radius: 50%; width: 40px; height: 40px; }
+    .marker-inner { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; border: 2px solid white; font-size: 18px; color: #181020; font-weight: 900; }
     .marker.delivery .marker-inner { background: var(--neon-orange); box-shadow: 0 0 15px var(--neon-orange); }
     .marker.pickup .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
     .marker.reach .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 15px var(--neon-yellow); }
@@ -118,64 +66,26 @@
     .marker.self .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 15px var(--neon-pink); }
     .marker.accepted .marker-inner { background: var(--neon-green); box-shadow: 0 0 20px var(--neon-green); }
     .marker.done .marker-inner { background: #888; box-shadow: 0 0 10px #888; }
-    
     .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
-    .type-option {
-      background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px;
-      padding: 12px; text-align: center; cursor: pointer; transition: 0.2s;
-    }
+    .type-option { background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: 0.2s; }
     .type-option:hover { border-color: var(--neon-mint); }
     .type-option.selected { border-color: var(--neon-pink); background: rgba(255, 45, 149, 0.2); }
     .type-option .icon { font-size: 28px; display: block; margin-bottom: 4px; }
     .type-option .label { font-size: 13px; font-weight: 600; color: #fff; }
-    
     .hearts-selector { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
-    .heart-btn {
-      font-size: 28px; cursor: pointer; background: none; border: 2px solid var(--line);
-      border-radius: 8px; padding: 4px 8px; transition: 0.2s;
-      filter: grayscale(100%) opacity(0.4);
-    }
+    .heart-btn { font-size: 28px; cursor: pointer; background: none; border: 2px solid var(--line); border-radius: 8px; padding: 4px 8px; transition: 0.2s; filter: grayscale(100%) opacity(0.4); }
     .heart-btn.selected { filter: none; border-color: var(--neon-pink); box-shadow: 0 0 15px var(--neon-pink); transform: scale(1.15); }
     .heart-btn:hover { filter: none; transform: scale(1.1); }
-    
-    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: rgba(10, 5, 20, 0.95); color: white; border: 2px solid var(--neon-pink);
-    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: rgba(10, 5, 20, 0.95); color: white; border: 2px solid var(--neon-pink); }
     .leaflet-popup-content { font: 14px/1.4 system-ui; overflow-wrap: anywhere; max-height: 45dvh; overflow-y: auto; margin: 12px; }
     .error { color: #ff6b9d; font-size: 13px; margin-top: 8px; }
-    .route-info {
-      background: rgba(255, 204, 0, 0.15); border: 2px solid var(--gta-route); 
-      border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px;
-      color: var(--gta-route);
-    }
+    .route-info { background: rgba(255, 204, 0, 0.15); border: 2px solid var(--neon-yellow); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px; color: var(--neon-yellow); }
     .hearts-reward { color: var(--neon-pink); font-weight: 700; }
-    
-    #radar {
-      position: fixed; z-index: 500; bottom: 20px; right: 20px;
-      width: 180px; height: 180px;
-      border: 3px solid var(--neon-mint);
-      border-radius: 50%;
-      overflow: hidden;
-      box-shadow: 0 0 25px var(--neon-mint);
-      background: #000;
-    }
+    #radar { position: fixed; z-index: 500; bottom: 20px; right: 20px; width: 180px; height: 180px; border: 3px solid var(--neon-mint); border-radius: 50%; overflow: hidden; box-shadow: 0 0 25px var(--neon-mint); background: #000; }
     #radar-map { width: 100%; height: 100%; }
     #radar .leaflet-control-zoom { display: none; }
-    
-    #mapStyleSwitcher {
-      position: fixed; z-index: 600; top: 14px; right: 14px;
-      padding: 8px 12px;
-      border: 2px solid var(--neon-mint); border-radius: 10px;
-      background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(8px);
-      box-shadow: 0 0 15px var(--neon-mint);
-      color: white; font-size: 13px;
-    }
-    #mapStyleSwitcher select {
-      background: rgba(0,0,0,0.6); color: var(--neon-mint);
-      border: 1px solid var(--neon-mint); border-radius: 8px;
-      padding: 6px 10px; font-size: 13px; width: auto; min-width: 140px;
-    }
-    
+    #mapStyleSwitcher { position: fixed; z-index: 600; top: 14px; right: 14px; padding: 8px 12px; border: 2px solid var(--neon-mint); border-radius: 10px; background: rgba(10, 5, 20, 0.92); backdrop-filter: blur(8px); box-shadow: 0 0 15px var(--neon-mint); color: white; font-size: 13px; }
+    #mapStyleSwitcher select { background: rgba(0,0,0,0.6); color: var(--neon-mint); border: 1px solid var(--neon-mint); border-radius: 8px; padding: 6px 10px; font-size: 13px; width: auto; min-width: 140px; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -188,7 +98,6 @@
 <body>
   <div id="map"></div>
   <div id="radar"><div id="radar-map"></div></div>
-  
   <div id="hud">
     <div class="brand">VICE <span>ATLAS</span></div>
     <div id="who">Гость</div>
@@ -200,14 +109,12 @@
       <button id="account">Войти</button>
     </div>
   </div>
-
   <div id="mapStyleSwitcher">
     🗺️ <select id="mapStyleSelect">
       <option value="opentopo">GTA San Andreas (Topo)</option>
       <option value="osm">Обычная (OSM)</option>
     </select>
   </div>
-
   <div id="pick" hidden>Нажмите на точку карты <button id="cancelPick" style="margin-left:10px; padding: 4px 8px; font-size: 12px;">Отмена</button></div>
   <div id="notice" hidden></div>
   <dialog id="box"></dialog>
@@ -218,7 +125,7 @@
     const map = L.map("map", { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView([55.75, 37.61], 10);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     
-    // РАДАР
+    // ===== РАДАР =====
     const radarMap = L.map("radar-map", {
       zoomControl: false, attributionControl: false,
       dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
@@ -228,14 +135,9 @@
     const radarMarkers = new Map();
     
     const tileLayers = {
-      opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenTopoMap', maxZoom: 17
-      }),
-      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap', maxZoom: 19
-      })
+      opentopo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenTopoMap', maxZoom: 17 }),
+      osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 })
     };
-    
     let currentLayer = tileLayers.opentopo;
     currentLayer.addTo(map);
     
@@ -262,7 +164,7 @@
     let currentRouteTaskId = null;
     let mapCenteredOnUser = false;
 
-    // ЗВУКИ
+    // ===== ЗВУКИ =====
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
     function getAudio() { if (!audioCtx) audioCtx = new AudioCtx(); return audioCtx; }
@@ -287,13 +189,7 @@
       click: () => playTone(600, 0.05, 'square', 0.08)
     };
 
-    function el(tag, text, cls) {
-      const n = document.createElement(tag);
-      if (text !== undefined) n.textContent = text;
-      if (cls) n.className = cls;
-      return n;
-    }
-    
+    function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
     function btn(text, action, cls = "", id = null) {
       const b = el("button", text, cls);
       if (id) b.id = id;
@@ -301,26 +197,13 @@
       b.onclick = async () => {
         sounds.click();
         b.disabled = true;
-        try { await action(); }
-        catch (e) { showError(e.message); }
+        try { await action(); } catch (e) { showError(e.message); }
         finally { b.disabled = false; }
       };
       return b;
     }
-    
-    function notice(text) {
-      clearTimeout(noticeTimer);
-      $("notice").textContent = text;
-      $("notice").hidden = false;
-      noticeTimer = setTimeout(() => $("notice").hidden = true, 4200);
-    }
-    
-    function showError(text) {
-      if (!box.open) return notice(text);
-      const e = box.querySelector(".error");
-      if (e) e.textContent = text;
-    }
-    
+    function notice(text) { clearTimeout(noticeTimer); $("notice").textContent = text; $("notice").hidden = false; noticeTimer = setTimeout(() => $("notice").hidden = true, 4200); }
+    function showError(text) { if (!box.open) return notice(text); const e = box.querySelector(".error"); if (e) e.textContent = text; }
     function panel(title) {
       box.replaceChildren(el("h2", title));
       const content = el("div");
@@ -330,106 +213,51 @@
       if (!box.open) box.showModal();
       return content;
     }
-    
-    function field(parent, label, type = "text") {
-      const l = el("label", label);
-      const input = el("input");
-      input.type = type;
-      l.append(input);
-      parent.append(l);
-      return input;
-    }
-    
+    function field(parent, label, type = "text") { const l = el("label", label); const input = el("input"); input.type = type; l.append(input); parent.append(l); return input; }
     async function api(path, body) {
-      const options = body === undefined ? {} : {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      };
+      const options = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
       const r = await fetch("/api/" + path, options);
       const data = await r.json();
-      if (!r.ok) {
-        const error = new Error(data.error || "Ошибка запроса");
-        error.status = r.status;
-        throw error;
-      }
+      if (!r.ok) { const error = new Error(data.error || "Ошибка запроса"); error.status = r.status; throw error; }
       return data;
     }
-    
     function authPanel() {
       const c = panel("Вход в Vice Atlas");
-      const name = field(c, "Ник игрока");
-      name.autocomplete = "username";
-      const pwd = field(c, "Пароль", "password");
-      pwd.autocomplete = "current-password";
+      const name = field(c, "Ник игрока"); name.autocomplete = "username";
+      const pwd = field(c, "Пароль", "password"); pwd.autocomplete = "current-password";
       const bar = el("div", undefined, "bar");
       for (const [label, path, isPrimary] of [["Войти", "login", true], ["Создать аккаунт", "register", false]]) {
-        bar.append(btn(label, async () => {
-          await api(path, { name: name.value, password: pwd.value });
-          box.close();
-          await refresh();
-        }, isPrimary ? "primary" : ""));
+        bar.append(btn(label, async () => { await api(path, { name: name.value, password: pwd.value }); box.close(); await refresh(); }, isPrimary ? "primary" : ""));
       }
       c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Новый игрок получает 0 ❤️", "muted"));
     }
-    
     function requireUser(action) { return () => state ? action() : authPanel(); }
-    
-    function stopPick() {
-      picking = false;
-      $("pick").hidden = true;
-      map.getContainer().style.cursor = "";
-    }
+    function stopPick() { picking = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
     $("cancelPick").onclick = stopPick;
 
     function addFriendPanel() {
       const c = panel("Добавить в друзья");
       const name = field(c, "Ник зарегистрированного игрока");
-      c.append(btn("Отправить заявку", async () => {
-        await api("friends", { name: name.value });
-        box.close();
-        sounds.task();
-        notice("Заявка отправлена.");
-        await refresh();
-      }, "primary"));
+      c.append(btn("Отправить заявку", async () => { await api("friends", { name: name.value }); box.close(); sounds.task(); notice("Заявка отправлена."); await refresh(); }, "primary"));
     }
-    
-    function stamp(p) {
-      if (!p.located_at) return "неизвестно";
-      return new Date(p.located_at * 1000).toLocaleTimeString("ru-RU", {hour: '2-digit', minute:'2-digit'});
-    }
-    
-    function goTo(p) {
-      if (box.open) box.close();
-      map.setView([p.lat, p.lng], 15);
-      const m = markers.get(pointKey(p));
-      if (m) m.marker.openPopup();
-    }
+    function stamp(p) { if (!p.located_at) return "неизвестно"; return new Date(p.located_at * 1000).toLocaleTimeString("ru-RU", {hour: '2-digit', minute:'2-digit'}); }
+    function goTo(p) { if (box.open) box.close(); map.setView([p.lat, p.lng], 15); const m = markers.get(pointKey(p)); if (m) m.marker.openPopup(); }
     
     function friendsPanel() {
       const c = panel("Друзья и заявки");
-      if (!state.links.length) {
-        c.append(el("p", "Пока никого нет. Отправьте заявку по нику.", "muted"));
-      }
+      if (!state.links.length) { c.append(el("p", "Пока никого нет. Отправьте заявку по нику.", "muted")); }
       for (const p of state.links) {
         const row = el("div", undefined, "row");
         row.append(el("strong", p.name));
         if (p.accepted) {
           row.append(el("p", p.lat === null ? "Позиция скрыта" : "Последняя связь: " + stamp(p), "muted"));
-          if (p.hearts !== null && p.hearts !== undefined) {
-            row.append(el("p", "❤️ " + p.hearts, "hearts-reward"));
-          }
+          if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts, "hearts-reward"));
           if (p.lat !== null) row.append(btn("Показать на карте", () => goTo(p)));
         } else if (p.sender === state.me.id) {
           row.append(el("p", "Заявка отправлена", "muted"));
         } else {
           row.append(el("p", "Хочет добавить вас в друзья"));
-          row.append(btn("Принять", async () => {
-            await api(`friends/${p.id}/accept`, {});
-            sounds.accept();
-            await refresh();
-            friendsPanel();
-          }, "primary"));
+          row.append(btn("Принять", async () => { await api(`friends/${p.id}/accept`, {}); sounds.accept(); await refresh(); friendsPanel(); }, "primary"));
         }
         c.append(row);
       }
@@ -457,17 +285,9 @@
               await refresh();
               const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
               if (activeTask && currentRouteLayer) showRouteForTask(activeTask);
-            } catch (e) {
-              btnEl.textContent = "📡 Ошибка сети";
-              btnEl.disabled = false;
-            }
+            } catch (e) { btnEl.textContent = "📡 Ошибка сети"; btnEl.disabled = false; }
           },
-          (err) => {
-            showError("Нет координат. Разрешите доступ к геолокации.");
-            btnEl.textContent = "📡 Включить живую позицию";
-            btnEl.disabled = false;
-            watchId = null;
-          },
+          (err) => { showError("Нет координат. Разрешите доступ к геолокации."); btnEl.textContent = "📡 Включить живую позицию"; btnEl.disabled = false; watchId = null; },
           { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
         );
       }
@@ -478,29 +298,16 @@
       c.append(el("p", "Опубликуйте позицию, чтобы друзья видели вас на карте.", "muted"));
       const bar = el("div", undefined, "bar");
       bar.append(btn("📍 Разовая позиция", async () => {
-        const pos = await new Promise((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 })
-        );
+        const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 10000 }));
         await api("location", { lat: pos.coords.latitude, lng: pos.coords.longitude });
-        await refresh();
-        goTo(state.me);
-        box.close();
+        await refresh(); goTo(state.me); box.close();
       }, "primary"));
       bar.append(btn("📡 Включить живую позицию", toggleLiveTracking, "", "trackBtn"));
       if (state.me.lat !== null) {
         c.append(el("p", "Последняя публикация: " + stamp(state.me), "muted"));
-        bar.append(btn("Скрыть позицию", async () => {
-          if (watchId !== null) toggleLiveTracking();
-          await api("location", { hide: true });
-          await refresh();
-          accountPanel();
-        }));
+        bar.append(btn("Скрыть позицию", async () => { if (watchId !== null) toggleLiveTracking(); await api("location", { hide: true }); await refresh(); accountPanel(); }));
       }
-      bar.append(btn("Выйти", async () => {
-        if (watchId !== null) toggleLiveTracking();
-        await api("logout", {});
-        location.reload();
-      }));
+      bar.append(btn("Выйти", async () => { if (watchId !== null) toggleLiveTracking(); await api("logout", {}); location.reload(); }));
       c.append(bar);
     }
     
@@ -508,10 +315,7 @@
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
       if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
-      picking = true;
-      map.closePopup();
-      $("pick").hidden = false;
-      map.getContainer().style.cursor = "crosshair";
+      picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
     
     function taskPanel(lat, lng) {
@@ -528,55 +332,29 @@
       types.forEach(t => {
         const opt = el("div", undefined, "type-option" + (t.id === selectedType ? " selected" : ""));
         opt.innerHTML = `<span class="icon">${t.icon}</span><span class="label">${t.label}</span>`;
-        opt.onclick = () => {
-          typeGrid.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected"));
-          opt.classList.add("selected");
-          selectedType = t.id;
-          sounds.click();
-        };
+        opt.onclick = () => { typeGrid.querySelectorAll(".type-option").forEach(el => el.classList.remove("selected")); opt.classList.add("selected"); selectedType = t.id; sounds.click(); };
         typeGrid.append(opt);
       });
       c.append(el("label", "Тип задания"), typeGrid);
-      const title = field(c, "Описание задания");
-      title.placeholder = "Например: отвезти посылку на ул. Ленина";
-      
+      const title = field(c, "Описание задания"); title.placeholder = "Например: отвезти посылку на ул. Ленина";
       const heartsLabel = el("label", "Награда исполнителю (❤️)");
       const heartsSelector = el("div", undefined, "hearts-selector");
       let selectedHearts = 1;
       for (let i = 1; i <= 5; i++) {
         const hb = el("button", "❤️".repeat(i), "heart-btn" + (i === 1 ? " selected" : ""));
         hb.type = "button";
-        hb.onclick = () => {
-          heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected"));
-          hb.classList.add("selected");
-          selectedHearts = i;
-          sounds.hearts();
-        };
+        hb.onclick = () => { heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected")); hb.classList.add("selected"); selectedHearts = i; sounds.hearts(); };
         heartsSelector.append(hb);
       }
-      heartsLabel.append(heartsSelector);
-      c.append(heartsLabel);
-      
+      heartsLabel.append(heartsSelector); c.append(heartsLabel);
       const label = el("label", "Исполнитель");
       const select = el("select");
-      for (const p of state.links.filter(p => p.accepted)) {
-        const option = el("option", p.name);
-        option.value = p.id;
-        select.append(option);
-      }
-      label.append(select);
-      c.append(label);
+      for (const p of state.links.filter(p => p.accepted)) { const option = el("option", p.name); option.value = p.id; select.append(option); }
+      label.append(select); c.append(label);
       c.append(btn("Разместить метку", async () => {
         if (!title.value.trim()) throw new Error("Введите описание задания");
-        await api("tasks", {
-          type: selectedType, title: title.value, 
-          hearts: selectedHearts, assignee: Number(select.value), 
-          lat, lng
-        });
-        box.close();
-        sounds.task();
-        await refresh();
-        notice("Задание создано!");
+        await api("tasks", { type: selectedType, title: title.value, hearts: selectedHearts, assignee: Number(select.value), lat, lng });
+        box.close(); sounds.task(); await refresh(); notice("Задание создано!");
       }, "primary"));
     }
     
@@ -584,56 +362,43 @@
       if (!picking) return;
       const pos = e.latlng.wrap();
       if (Math.abs(pos.lat) > 85.0511) return notice("Выберите точку ближе к центру карты.");
-      stopPick();
-      taskPanel(pos.lat, pos.lng);
+      stopPick(); taskPanel(pos.lat, pos.lng);
     });
 
-function removeRoute() {
-  if (currentRouteLayer) {
-    map.removeLayer(currentRouteLayer);
-    currentRouteLayer = null;
-  }
-  if (currentRouteLayerRadar) {
-    radarMap.removeLayer(currentRouteLayerRadar);
-    currentRouteLayerRadar = null;
-  }
-  currentRouteTaskId = null;
-}
-
-async function showRouteForTask(task) {
-  try {
-    let userLat, userLng;
-    if (state.me.lat && state.me.lng) {
-      userLat = state.me.lat; userLng = state.me.lng;
-    } else {
-      const pos = await new Promise((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000})
-      );
-      userLat = pos.latitude; userLng = pos.longitude;
+    // ===== МАРШРУТ (ОБНОВЛЕНО: рисуется на обеих картах) =====
+    function removeRoute() {
+      if (currentRouteLayer) { map.removeLayer(currentRouteLayer); currentRouteLayer = null; }
+      if (currentRouteLayerRadar) { radarMap.removeLayer(currentRouteLayerRadar); currentRouteLayerRadar = null; }
+      currentRouteTaskId = null;
     }
-    const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
-    const response = await fetch(url);
-    const data = await response.json();
-    if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
-    const route = data.routes[0];
-    const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
-    const distanceKm = (route.distance / 1000).toFixed(1);
-    const durationMin = Math.round(route.duration / 60);
-    removeRoute();
-    // Маршрут на основной карте
-    currentRouteLayer = L.polyline(coordinates, {
-      color: "#ffcc00", weight: 6, opacity: 0.95, dashArray: '10, 8', lineCap: 'round'
-    }).addTo(map);
-    // Маршрут на радаре
-    currentRouteLayerRadar = L.polyline(coordinates, {
-      color: "#ffcc00", weight: 3, opacity: 0.9, dashArray: '5, 4', lineCap: 'round'
-    }).addTo(radarMap);
-    currentRouteTaskId = task.id;
-    map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
-    sounds.accept();
-    notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
-  } catch (e) { notice("Ошибка маршрута: " + e.message); }
-}
+
+    async function showRouteForTask(task) {
+      try {
+        let userLat, userLng;
+        if (state.me.lat && state.me.lng) { userLat = state.me.lat; userLng = state.me.lng; }
+        else {
+          const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000}));
+          userLat = pos.latitude; userLng = pos.longitude;
+        }
+        const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
+        const route = data.routes[0];
+        const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
+        const distanceKm = (route.distance / 1000).toFixed(1);
+        const durationMin = Math.round(route.duration / 60);
+        removeRoute();
+        // Маршрут на основной карте
+        currentRouteLayer = L.polyline(coordinates, { color: "#ffcc00", weight: 6, opacity: 0.95, dashArray: '10, 8', lineCap: 'round' }).addTo(map);
+        // Маршрут на радаре
+        currentRouteLayerRadar = L.polyline(coordinates, { color: "#ffcc00", weight: 3, opacity: 0.95, dashArray: '5, 4', lineCap: 'round' }).addTo(radarMap);
+        currentRouteTaskId = task.id;
+        map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
+        sounds.accept();
+        notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
+      } catch (e) { notice("Ошибка маршрута: " + e.message); }
+    }
 
     function popup(items) {
       const root = el("div");
@@ -641,64 +406,27 @@ async function showRouteForTask(task) {
         const row = el("div", undefined, "row");
         if (item.kind === "person") {
           const p = item.data;
-          row.append(el("strong", p.name + (p.id === state.me.id ? " (Вы)" : " (Друг)")),
-            el("p", "Обновлено: " + stamp(p), "muted"));
-          if (p.hearts !== null && p.hearts !== undefined) {
-            row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
-          }
+          row.append(el("strong", p.name + (p.id === state.me.id ? " (Вы)" : " (Друг)")), el("p", "Обновлено: " + stamp(p), "muted"));
+          if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча" };
           const statusText = { pending: "⏳ Ожидает принятия", accepted: "✅ Принято · в выполнении", done: "✓ Выполнено · ждёт проверки" };
-          row.append(
-            el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title),
-            el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"),
-            el("p", "Автор: " + t.owner_name, "muted"),
-            el("p", "Исполнитель: " + t.assignee_name, "muted"),
-            el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward")
-          );
+          row.append(el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title), el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name, "muted"), el("p", "Исполнитель: " + t.assignee_name, "muted"), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"));
           if (t.assignee === state.me.id) {
             if (t.status === "pending") {
-              row.append(btn("✅ Принять задание", async () => {
-                await api(`tasks/${t.id}/accept`, {});
-                sounds.accept();
-                box.close();
-                await refresh();
-                notice("Задание принято! Строим маршрут...");
-                setTimeout(async () => {
-                  const updated = state.tasks.find(x => x.id === t.id);
-                  if (updated) await showRouteForTask(updated);
-                }, 600);
-              }, "accept"));
+              row.append(btn("✅ Принять задание", async () => { await api(`tasks/${t.id}/accept`, {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято! Строим маршрут..."); setTimeout(async () => { const updated = state.tasks.find(x => x.id === t.id); if (updated) await showRouteForTask(updated); }, 600); }, "accept"));
             } else if (t.status === "accepted") {
               const routeInfo = el("div", undefined, "route-info");
               routeInfo.innerHTML = `<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии`;
               row.append(routeInfo);
               row.append(btn("🗺️ Показать маршрут", async () => { await showRouteForTask(t); }));
-              row.append(btn("🚫 Отказаться", async () => {
-                if (!confirm("Отказаться от задания?")) return;
-                await api(`tasks/${t.id}/decline`, {});
-                sounds.decline();
-                removeRoute();
-                await refresh();
-                notice("Вы отказались от задания");
-              }, "decline"));
-              row.append(btn("✓ Отметить выполненным", async () => {
-                await api(`tasks/${t.id}/done`, {});
-                sounds.complete();
-                removeRoute();
-                await refresh();
-                notice("Готово. Автор проверит результат.");
-              }, "primary"));
+              row.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api(`tasks/${t.id}/decline`, {}); sounds.decline(); removeRoute(); await refresh(); notice("Вы отказались от задания"); }, "decline"));
+              row.append(btn("✓ Отметить выполненным", async () => { await api(`tasks/${t.id}/done`, {}); sounds.complete(); removeRoute(); await refresh(); notice("Готово. Автор проверит результат."); }, "primary"));
             }
           }
           if (t.status === "done" && t.owner === state.me.id) {
-            row.append(btn("Подтвердить и убрать", async () => {
-              if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return;
-              await api(`tasks/${t.id}/remove`, {});
-              sounds.complete();
-              await refresh();
-            }));
+            row.append(btn("Подтвердить и убрать", async () => { if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return; await api(`tasks/${t.id}/remove`, {}); sounds.complete(); await refresh(); }));
           }
         }
         root.append(row);
@@ -710,20 +438,10 @@ async function showRouteForTask(task) {
     
     function draw() {
       const groups = new Map();
-      function add(kind, data) {
-        const key = pointKey(data);
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push({ kind, data });
-      }
+      function add(kind, data) { const key = pointKey(data); if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ kind, data }); }
       for (const t of state.tasks) add("task", t);
-      for (const p of [state.me, ...state.links.filter(p => p.accepted)]) {
-        if (p.lat !== null) add("person", p);
-      }
-      
-      for (const [key, entry] of markers) {
-        if (!groups.has(key)) { entry.marker.remove(); markers.delete(key); }
-      }
-      
+      for (const p of [state.me, ...state.links.filter(p => p.accepted)]) { if (p.lat !== null) add("person", p); }
+      for (const [key, entry] of markers) { if (!groups.has(key)) { entry.marker.remove(); markers.delete(key); } }
       for (const [key, items] of groups) {
         const first = items[0], data = first.data;
         const tasks = items.filter(i => i.kind === "task");
@@ -732,17 +450,10 @@ async function showRouteForTask(task) {
           const firstTask = first.data;
           if (firstTask.status === "done") { cls = "done"; glyph = "✓"; }
           else if (firstTask.status === "accepted") { cls = "accepted"; glyph = "▶"; }
-          else {
-            cls = firstTask.type || "reach";
-            glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍";
-          }
-        } else {
-          cls = data.id === state.me.id ? "self" : "friend";
-          glyph = data.id === state.me.id ? "Я" : "●";
-        }
+          else { cls = firstTask.type || "reach"; glyph = firstTask.type === "delivery" ? "🚗" : firstTask.type === "pickup" ? "📦" : firstTask.type === "talk" ? "🗣️" : "📍"; }
+        } else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
         if (items.length > 1) glyph = String(items.length);
         const title = items.length > 1 ? `Объектов: ${items.length}` : first.kind === "task" ? first.data.title : data.name;
-        
         const existing = markers.get(key);
         if (existing && existing.cls === cls && existing.glyph === glyph) {
           existing.marker.setLatLng([data.lat, data.lng]);
@@ -751,21 +462,14 @@ async function showRouteForTask(task) {
         } else {
           if (existing) existing.marker.remove();
           const marker = L.marker([data.lat, data.lng], {
-            icon: L.divIcon({
-              className: "marker " + cls, 
-              html: `<div class="marker-inner">${glyph}</div>`,
-              iconSize: [40, 40], iconAnchor: [20, 20]
-            }),
+            icon: L.divIcon({ className: "marker " + cls, html: `<div class="marker-inner">${glyph}</div>`, iconSize: [40, 40], iconAnchor: [20, 20] }),
             title, alt: title, riseOnHover: true
           }).addTo(map).bindPopup(() => popup(items));
           markers.set(key, { marker, cls, glyph, data });
         }
       }
-      
       // Обновляем радар
-      radarMarkers.forEach((m, key) => {
-        if (!groups.has(key)) { radarMap.removeLayer(m); radarMarkers.delete(key); }
-      });
+      radarMarkers.forEach((m, key) => { if (!groups.has(key)) { radarMap.removeLayer(m); radarMarkers.delete(key); } });
       for (const [key, items] of groups) {
         if (radarMarkers.has(key)) continue;
         const first = items[0], data = first.data;
@@ -775,49 +479,26 @@ async function showRouteForTask(task) {
           const ft = first.data;
           if (ft.status === "done") { cls = "done"; glyph = "✓"; }
           else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
-          else {
-            cls = ft.type || "reach";
-            glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍";
-          }
-        } else {
-          cls = data.id === state.me.id ? "self" : "friend";
-          glyph = data.id === state.me.id ? "Я" : "●";
-        }
+          else { cls = ft.type || "reach"; glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍"; }
+        } else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
         const m = L.marker([data.lat, data.lng], {
-          icon: L.divIcon({
-            className: "marker " + cls, 
-            html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`,
-            iconSize: [24, 24], iconAnchor: [12, 12]
-          })
+          icon: L.divIcon({ className: "marker " + cls, html: `<div class="marker-inner" style="width:24px;height:24px;font-size:12px;">${glyph}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] })
         }).addTo(radarMap);
         radarMarkers.set(key, m);
       }
-      // Центрируем радар на игроке
-      if (state.me && state.me.lat !== null) {
-        radarMap.setView([state.me.lat, state.me.lng], 15);
-      }
+      // Центрируем радар на игроке (только если есть координаты)
+      if (state.me && state.me.lat !== null) { radarMap.setView([state.me.lat, state.me.lng], 15); }
       
       const incoming = state.links.filter(p => !p.accepted && p.sender !== state.me.id).length;
       $("friendsBtn").textContent = "Друзья" + (incoming ? ` (${incoming})` : "");
       $("account").textContent = state.me ? "Профиль" : "Войти";
       $("who").textContent = state.me ? state.me.name : "Гость";
-      if (state.me) {
-        $("hearts-display").hidden = false;
-        $("hearts-display").textContent = "❤️ " + state.me.hearts;
-      } else {
-        $("hearts-display").hidden = true;
-      }
-      $("newTask").hidden = !state.me;
-      $("addFriend").hidden = !state.me;
-      $("friendsBtn").hidden = !state.me;
+      if (state.me) { $("hearts-display").hidden = false; $("hearts-display").textContent = "❤️ " + state.me.hearts; }
+      else { $("hearts-display").hidden = true; }
+      $("newTask").hidden = !state.me; $("addFriend").hidden = !state.me; $("friendsBtn").hidden = !state.me;
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-      if (activeTask) {
-        $("newTask").disabled = true;
-        $("newTask").title = "Сначала завершите текущее задание";
-      } else {
-        $("newTask").disabled = false;
-        $("newTask").title = "";
-      }
+      if (activeTask) { $("newTask").disabled = true; $("newTask").title = "Сначала завершите текущее задание"; }
+      else { $("newTask").disabled = false; $("newTask").title = ""; }
     }
     
     async function refresh() {
@@ -826,39 +507,23 @@ async function showRouteForTask(task) {
         const result = await api("state");
         if (version !== refreshVersion) return;
         state = result;
-        
         if (!state.me) {
-          $("who").textContent = "Гость";
-          $("hearts-display").hidden = true;
-          $("newTask").hidden = true;
-          $("addFriend").hidden = true;
-          $("friendsBtn").hidden = true;
-          $("account").textContent = "Войти";
-          return;
+          $("who").textContent = "Гость"; $("hearts-display").hidden = true;
+          $("newTask").hidden = true; $("addFriend").hidden = true; $("friendsBtn").hidden = true;
+          $("account").textContent = "Войти"; return;
         }
-        
         draw();
-        
-        // Центрируем карту на игроке при первом входе
         if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
-          map.setView([state.me.lat, state.me.lng], 15);
-          mapCenteredOnUser = true;
+          map.setView([state.me.lat, state.me.lng], 15); mapCenteredOnUser = true;
         }
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
-          state = null;
-          mapCenteredOnUser = false;
-          $("who").textContent = "Гость";
-          $("hearts-display").hidden = true;
-          $("newTask").hidden = true;
-          $("addFriend").hidden = true;
-          $("friendsBtn").hidden = true;
-          $("account").textContent = "Войти";
-          authPanel();
-        } else {
-          notice("Не удалось обновить карту: " + (e.message || "ошибка сети"));
-        }
+          state = null; mapCenteredOnUser = false;
+          $("who").textContent = "Гость"; $("hearts-display").hidden = true;
+          $("newTask").hidden = true; $("addFriend").hidden = true; $("friendsBtn").hidden = true;
+          $("account").textContent = "Войти"; authPanel();
+        } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
       }
     }
     
@@ -866,7 +531,6 @@ async function showRouteForTask(task) {
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
-    
     refresh();
     setInterval(() => { if (state && !document.hidden) refresh(); }, 4000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
