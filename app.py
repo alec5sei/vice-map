@@ -807,13 +807,13 @@ def get_events():
         cur = conn.cursor()
         cur.execute("DELETE FROM random_events WHERE expires_at < %s", (now,))
         conn.commit()
-        cur.execute("SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = %s ORDER BY expires_at ASC", (uid,))
+        cur.execute("SELECT * FROM random_events WHERE claimed_by IS NULL ORDER BY expires_at ASC")
         events = cur.fetchall()
         cur.close()
     else:
         conn.execute("DELETE FROM random_events WHERE expires_at < ?", (now,))
         conn.commit()
-        events = conn.execute("SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = ? ORDER BY expires_at ASC", (uid,)).fetchall()
+        events = conn.execute("SELECT * FROM random_events WHERE claimed_by IS NULL ORDER BY expires_at ASC").fetchall()
     return jsonify(events=[dict(e) for e in events])
 
 
