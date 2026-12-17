@@ -30,6 +30,7 @@
     #who { margin-left: 5px; color: #fff; font-weight: 600; text-shadow: 0 0 8px var(--neon-mint); }
     #hearts-display { margin-left: 8px; color: var(--neon-pink); font-weight: 700; text-shadow: 0 0 8px var(--neon-pink); font-size: 16px; }
     #cash-display { margin-left: 8px; color: var(--neon-cash); font-weight: 700; text-shadow: 0 0 8px var(--neon-cash); font-size: 16px; }
+    #energy-display { margin-left: 8px; color: #ffeb3b; font-weight: 700; text-shadow: 0 0 8px #ffeb3b; font-size: 16px; }
     #partner-display { margin-left: 8px; color: var(--neon-red); font-weight: 700; text-shadow: 0 0 8px var(--neon-red); font-size: 14px; }
     #bonus-display { margin-left: 8px; color: var(--neon-yellow); font-weight: 700; text-shadow: 0 0 8px var(--neon-yellow); font-size: 13px; }
     #controls { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -119,6 +120,10 @@
     .menu-dropdown.open { display: flex; }
     .menu-dropdown button { width: 100%; text-align: left; }
     .controls-wrapper { position: relative; margin-top: 7px; }
+    .energy-bar { width: 100%; height: 20px; background: rgba(0,0,0,0.5); border-radius: 10px; overflow: hidden; margin: 8px 0; }
+    .energy-fill { height: 100%; background: linear-gradient(90deg, #ffeb3b, #ff9800); transition: width 0.3s; }
+    .shop-item { background: rgba(0,255,136,0.1); border: 2px solid var(--neon-cash); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .shop-item h4 { margin: 0 0 8px; color: var(--neon-cash); font-size: 16px; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -135,6 +140,7 @@
     <div id="who">Гость</div>
     <div id="cash-display" hidden>💵 0₽</div>
     <div id="hearts-display" hidden>❤️ 0</div>
+    <div id="energy-display" hidden>⚡ 100/100</div>
     <div id="partner-display" hidden></div>
     <div id="bonus-display" hidden></div>
     <div class="controls-wrapper">
@@ -144,6 +150,7 @@
         <button id="dateTask">🌹 Свидание</button>
         <button id="buyBizBtn">🏪 Купить бизнес</button>
         <button id="myBizBtn">📊 Мои бизнесы</button>
+        <button id="shopBtn">🛒 Магазин</button>
         <button id="eventsBtn">🎲 События</button>
         <button id="tasksListBtn">📋 Задания</button>
         <button id="addFriend">➕ Добавить друга</button>
@@ -213,6 +220,13 @@
       fastfood: { title: "🍔 Фастфуд", price: 0, income: 350 },
       shop: { title: "🏪 Магазин", price: 0, income: 800 },
       office: { title: "🏢 Офис", price: 0, income: 2000 }
+    };
+
+    const SHOP_ITEMS = {
+      coffee: { title: "☕ Кофе", price: 80, energy: 20, description: "Бодрящий кофе" },
+      pizza: { title: "🍕 Пицца", price: 150, energy: 40, description: "Сытная пицца" },
+      energy_drink: { title: "🥤 Энергетик", price: 120, energy: 30, description: "Заряд энергии" },
+      lunch: { title: "🍱 Обед", price: 300, energy: 70, description: "Полноценный обед" }
     };
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -533,6 +547,26 @@
           await refresh();
           notice("💵 Все доходы собраны!");
         }, "cash-btn"));
+      }
+    }
+
+    function shopPanel() {
+      const c = panel("🛒 Магазин");
+      c.append(el("p", "Купи предметы для восстановления энергии:", "muted"));
+      for (const [key, item] of Object.entries(SHOP_ITEMS)) {
+        const row = el("div", undefined, "shop-item");
+        row.append(el("h4", item.title));
+        row.append(el("p", item.description, "muted"));
+        row.append(el("p", "⚡ +" + item.energy + " энергии", "cash-reward"));
+        row.append(el("p", "💵 " + item.price + "₽", "cash-reward"));
+        row.append(btn("Купить", async () => {
+          const result = await api("shop/" + key + "/buy", {});
+          sounds.cash();
+          box.close();
+          await refresh();
+          notice("✅ Куплено! Энергия: " + result.energy);
+        }, "cash-btn"));
+        c.append(row);
       }
     }
 
@@ -880,9 +914,14 @@
         $("cash-display").textContent = "💵 " + state.me.cash + "₽";
         $("hearts-display").hidden = false;
         $("hearts-display").textContent = "❤️ " + state.me.hearts;
+        if (state.me.energy !== undefined) {
+          $("energy-display").hidden = false;
+          $("energy-display").textContent = "⚡ " + state.me.energy + "/" + state.me.max_energy;
+        }
       } else {
         $("cash-display").hidden = true;
         $("hearts-display").hidden = true;
+        $("energy-display").hidden = true;
       }
       if (state.partner) { $("partner-display").hidden = false; $("partner-display").textContent = "💖 " + state.partner.name; }
       else { $("partner-display").hidden = true; }
@@ -898,6 +937,7 @@
       $("dateTask").hidden = !isLoggedIn || !state.partner;
       $("buyBizBtn").hidden = !isLoggedIn;
       $("myBizBtn").hidden = !isLoggedIn;
+      $("shopBtn").hidden = !isLoggedIn;
       $("eventsBtn").hidden = !isLoggedIn;
       $("tasksListBtn").hidden = !isLoggedIn;
       $("addFriend").hidden = !isLoggedIn;
@@ -1073,7 +1113,7 @@
         if (version !== refreshVersion) return;
         state = result;
         if (!state.me) {
-          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("energy-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; return;
@@ -1092,7 +1132,7 @@
         if (version !== refreshVersion) return;
         if (e.status === 401) {
           state = null; mapCenteredOnUser = false; lastPartnerNearby = false;
-          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("energy-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; authPanel();
@@ -1107,6 +1147,7 @@
     $("dateTask").onclick = requireUser(startDateTask);
     $("buyBizBtn").onclick = requireUser(buyBizPanel);
     $("myBizBtn").onclick = requireUser(myBizPanel);
+    $("shopBtn").onclick = requireUser(shopPanel);
     $("eventsBtn").onclick = requireUser(eventsPanel);
     $("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();
