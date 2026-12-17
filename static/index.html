@@ -457,40 +457,82 @@
         notice("📍 Маршрут: " + distanceKm + " км, ~" + durationMin + " мин");
       } catch (e) { notice("Ошибка маршрута: " + e.message); }
     }
-    function popup(items) {
-      const root = el("div");
-      for (const item of items) {
-        const row = el("div", undefined, "row");
-        if (item.kind === "person") {
-          const p = item.data;
-          const isPartner = state.partner && state.partner.id === p.id;
-          row.append(el("strong", p.name + (p.id === state.me.id ? " (Вы)" : isPartner ? " (Партнёр 💖)" : " (Друг)")), el("p", "Обновлено: " + stamp(p), "muted"));
-          if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
-        } else {
-          const t = item.data;
-          const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча" };
-          const statusText = { pending: "⏳ Ожидает принятия", accepted: "✅ Принято · в выполнении", done: "✓ Выполнено · ждёт проверки" };
-          row.append(el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title), el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name, "muted"), el("p", "Исполнитель: " + t.assignee_name, "muted"), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"));
-          if (t.assignee === state.me.id) {
-            if (t.status === "pending") {
-              row.append(btn("✅ Принять задание", async () => { await api("tasks/" + t.id + "/accept", {}); sounds.accept(); box.close(); await refresh(); notice("Задание принято! Строим маршрут..."); setTimeout(async () => { const updated = state.tasks.find(x => x.id === t.id); if (updated) await showRouteForTask(updated); }, 600); }, "accept"));
-            } else if (t.status === "accepted") {
-              const routeInfo = el("div", undefined, "route-info");
-              routeInfo.innerHTML = "<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии";
-              row.append(routeInfo);
-              row.append(btn("🗺️ Показать маршрут", async () => { await showRouteForTask(t); }));
-              row.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api("tasks/" + t.id + "/decline", {}); sounds.decline(); removeRoute(); await refresh(); notice("Вы отказались от задания"); }, "decline"));
-              row.append(btn("✓ Отметить выполненным", async () => { await api("tasks/" + t.id + "/done", {}); sounds.complete(); removeRoute(); await refresh(); notice("Готово. Автор проверит результат."); }, "primary"));
-            }
-          }
-          if (t.status === "done" && t.owner === state.me.id) {
-            row.append(btn("Подтвердить и убрать", async () => { if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return; await api("tasks/" + t.id + "/remove", {}); sounds.complete(); await refresh(); }));
-          }
-        }
-        root.append(row);
-      }
-      return root;
-    }
+	function popup(items) {
+	  const root = el("div");
+	  for (const item of items) {
+		const row = el("div", undefined, "row");
+		
+		// Обработка людей И партнёров
+		if (item.kind === "person" || item.kind === "partner") {
+		  const p = item.data;
+		  const isPartner = item.kind === "partner";
+		  row.append(
+			el("strong", p.name + (p.id === state.me.id ? " (Вы)" : isPartner ? " (Партнёр 💖)" : " (Друг)")),
+			el("p", "Обновлено: " + stamp(p), "muted")
+		  );
+		  if (p.hearts !== null && p.hearts !== undefined) {
+			row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
+		  }
+		} else {
+		  // Обработка заданий
+		  const t = item.data;
+		  const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча" };
+		  const statusText = { pending: "⏳ Ожидает принятия", accepted: "✅ Принято · в выполнении", done: "✓ Выполнено · ждёт проверки" };
+		  row.append(
+			el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title),
+			el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"),
+			el("p", "Автор: " + t.owner_name, "muted"),
+			el("p", "Исполнитель: " + t.assignee_name, "muted"),
+			el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward")
+		  );
+		  if (t.assignee === state.me.id) {
+			if (t.status === "pending") {
+			  row.append(btn("✅ Принять задание", async () => {
+				await api(`tasks/${t.id}/accept`, {});
+				sounds.accept();
+				box.close();
+				await refresh();
+				notice("Задание принято! Строим маршрут...");
+				setTimeout(async () => {
+				  const updated = state.tasks.find(x => x.id === t.id);
+				  if (updated) await showRouteForTask(updated);
+				}, 600);
+			  }, "accept"));
+			} else if (t.status === "accepted") {
+			  const routeInfo = el("div", undefined, "route-info");
+			  routeInfo.innerHTML = `<strong>🧭 Навигация активна</strong><br>Следуйте по жёлтой линии`;
+			  row.append(routeInfo);
+			  row.append(btn("🗺️ Показать маршрут", async () => { await showRouteForTask(t); }));
+			  row.append(btn("🚫 Отказаться", async () => {
+				if (!confirm("Отказаться от задания?")) return;
+				await api(`tasks/${t.id}/decline`, {});
+				sounds.decline();
+				removeRoute();
+				await refresh();
+				notice("Вы отказались от задания");
+			  }, "decline"));
+			  row.append(btn("✓ Отметить выполненным", async () => {
+				await api(`tasks/${t.id}/done`, {});
+				sounds.complete();
+				removeRoute();
+				await refresh();
+				notice("Готово. Автор проверит результат.");
+			  }, "primary"));
+			}
+		  }
+		  if (t.status === "done" && t.owner === state.me.id) {
+			row.append(btn("Подтвердить и убрать", async () => {
+			  if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return;
+			  await api(`tasks/${t.id}/remove`, {});
+			  sounds.complete();
+			  await refresh();
+			}));
+		  }
+		}
+		root.append(row);
+	  }
+	  return root;
+	}
     function pointKey(p) { return p.lat.toFixed(6) + ":" + p.lng.toFixed(6); }
     function draw() {
       const groups = new Map();
