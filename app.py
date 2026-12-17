@@ -76,6 +76,13 @@ BUSINESS_TYPES = {
     "office": {"title": "🏢 Офис", "price": 0, "income": 2000, "interval": 600},
 }
 
+SHOP_ITEMS = {
+    "coffee": {"title": "☕ Кофе", "price": 80, "energy": 20},
+    "pizza": {"title": "🍕 Пицца", "price": 150, "energy": 40},
+    "energy_drink": {"title": "🥤 Энергетик", "price": 120, "energy": 30},
+    "lunch": {"title": "🍱 Обед", "price": 300, "energy": 70},
+}
+
 
 def init_db():
     conn = db()
@@ -87,6 +94,8 @@ def init_db():
                 password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER,
                 hearts INTEGER NOT NULL DEFAULT 0,
                 cash INTEGER NOT NULL DEFAULT 100,
+                energy INTEGER NOT NULL DEFAULT 100,
+                max_energy INTEGER NOT NULL DEFAULT 100,
                 partner_code TEXT UNIQUE,
                 partner_id INTEGER REFERENCES users(id)
             )
@@ -137,6 +146,8 @@ def init_db():
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN cash INTEGER NOT NULL DEFAULT 100",
+            "ALTER TABLE users ADD COLUMN energy INTEGER NOT NULL DEFAULT 100",
+            "ALTER TABLE users ADD COLUMN max_energy INTEGER NOT NULL DEFAULT 100",
             "ALTER TABLE users ADD COLUMN partner_code TEXT UNIQUE",
             "ALTER TABLE users ADD COLUMN partner_id INTEGER REFERENCES users(id)",
             "ALTER TABLE tasks ADD COLUMN hearts INTEGER NOT NULL DEFAULT 1",
@@ -154,7 +165,7 @@ def init_db():
         cur.close()
     else:
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 100, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 100, energy INTEGER NOT NULL DEFAULT 100, max_energy INTEGER NOT NULL DEFAULT 100, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
             CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, cash INTEGER NOT NULL DEFAULT 0, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 0, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
@@ -264,7 +275,7 @@ def register():
         if USE_POSTGRES:
             cur = conn.cursor()
             cur.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,cash,partner_code) VALUES(%s,%s,%s,0,100,%s) RETURNING id",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,energy,max_energy,partner_code) VALUES(%s,%s,%s,0,100,100,100,%s) RETURNING id",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             row = cur.fetchone()
@@ -273,7 +284,7 @@ def register():
             cur.close()
         else:
             cur = conn.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,cash,partner_code) VALUES(?,?,?,0,100,?)",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,energy,max_energy,partner_code) VALUES(?,?,?,0,100,100,100,?)",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             uid = cur.lastrowid
@@ -319,7 +330,7 @@ def state():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash,partner_code,partner_id FROM users WHERE id=%s", (uid,))
+        cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash,energy,max_energy,partner_code,partner_id FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
         if me is None:
             cur.close()
@@ -359,7 +370,7 @@ def state():
                     partner_nearby = dist <= 100
         cur.close()
     else:
-        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
+        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash,energy,max_energy,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
         if me is None:
             session.clear()
             abort(401, "Пользователь не найден. Войдите заново.")
@@ -1088,6 +1099,46 @@ def collect_business(business_id):
         conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (income, uid))
         conn.commit()
     return jsonify(ok=True, income=income)
+
+
+@app.get("/api/shop")
+@auth
+def get_shop():
+    return jsonify(items=SHOP_ITEMS)
+
+
+@app.post("/api/shop/<item_id>/buy")
+@auth
+def buy_shop_item(item_id):
+    uid = session["uid"]
+    if item_id not in SHOP_ITEMS:
+        abort(404, "Товар не найден")
+    item = SHOP_ITEMS[item_id]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT cash, energy, max_energy FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me:
+            cur.close()
+            abort(404, "Пользователь не найден")
+        if me["cash"] < item["price"]:
+            cur.close()
+            abort(400, "Недостаточно денег. Нужно " + str(item["price"]) + "₽")
+        new_energy = min(me["max_energy"], me["energy"] + item["energy"])
+        cur.execute("UPDATE users SET cash = cash - %s, energy = %s WHERE id = %s", (item["price"], new_energy, uid))
+        conn.commit()
+        cur.close()
+    else:
+        me = conn.execute("SELECT cash, energy, max_energy FROM users WHERE id = ?", (uid,)).fetchone()
+        if not me:
+            abort(404, "Пользователь не найден")
+        if me["cash"] < item["price"]:
+            abort(400, "Недостаточно денег. Нужно " + str(item["price"]) + "₽")
+        new_energy = min(me["max_energy"], me["energy"] + item["energy"])
+        conn.execute("UPDATE users SET cash = cash - ?, energy = ? WHERE id = ?", (item["price"], new_energy, uid))
+        conn.commit()
+    return jsonify(ok=True, energy=new_energy)
 
 
 if __name__ == "__main__":
