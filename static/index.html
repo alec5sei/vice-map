@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Vice Atlas — Карта заданий</title>
+  <title>Vice Atlas</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -281,7 +281,6 @@
       return data;
     }
 
-    // Выпадающее меню
     function toggleMenu() {
       $("menuDropdown").classList.toggle("open");
     }
@@ -439,33 +438,101 @@
       })();
     }
 
-	function startTask() {
-	  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-	  if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
-	  if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
-	  preselectedType = null;
-	  pickingBiz = false;
-	  picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
-	}
+    function startTask() {
+      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+      if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
+      if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
+      preselectedType = null;
+      pickingBiz = false;
+      picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
+    }
 
-	function startDateTask() {
-	  if (!state.partner) { notice("⚠️ Нужно сначала связаться с партнёром!"); return; }
-	  const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
-	  if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
-	  preselectedType = "date";
-	  pickingBiz = false;
-	  picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
-	}
+    function startDateTask() {
+      if (!state.partner) { notice("⚠️ Нужно сначала связаться с партнёром!"); return; }
+      const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
+      if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
+      preselectedType = "date";
+      pickingBiz = false;
+      picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
+    }
 
-    function startBuyBiz() {
-      if (!selectedBizType) { notice("⚠️ Выберите тип бизнеса!"); return; }
-      const bt = BUSINESS_TYPES[selectedBizType];
-      if (bt.price > 0 && state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
-      pickingBiz = true;
-      map.closePopup();
-      $("pick").hidden = false;
-      $("pick").textContent = "Нажмите на карту для размещения бизнеса (" + bt.title + ")";
-      map.getContainer().style.cursor = "crosshair";
+    function buyBizPanel() {
+      const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
+      c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
+      const bizGrid = el("div", undefined, "biz-grid");
+      selectedBizType = null;
+      for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
+        const opt = el("div", undefined, "biz-option");
+        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">БЕСПЛАТНО · ' + bt.income + '₽/10мин</span>';
+        opt.onclick = () => {
+          bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
+          opt.classList.add("selected");
+          selectedBizType = key;
+          sounds.click();
+        };
+        bizGrid.append(opt);
+      }
+      c.append(bizGrid);
+      c.append(btn("📍 Выбрать место на карте", () => {
+        if (!selectedBizType) { notice("⚠️ Сначала выберите тип бизнеса!"); return; }
+        box.close();
+        pickingBiz = true;
+        picking = false;
+        $("pick").hidden = false;
+        const bt = BUSINESS_TYPES[selectedBizType];
+        $("pick").textContent = "Нажмите на карту для размещения: " + bt.title;
+        map.getContainer().style.cursor = "crosshair";
+      }, "cash-btn"));
+    }
+
+    function myBizPanel() {
+      const c = panel("📊 Мои бизнесы");
+      const myBiz = businesses.filter(b => b.owner_id === state.me.id);
+      if (!myBiz.length) {
+        c.append(el("p", "У вас пока нет бизнесов. Купите первый!", "muted"));
+        c.append(btn("🏪 Купить бизнес", () => { box.close(); buyBizPanel(); }, "cash-btn"));
+        return;
+      }
+      let totalPending = 0;
+      for (const b of myBiz) {
+        const bt = BUSINESS_TYPES[b.type] || {};
+        const row = el("div", undefined, "row");
+        row.append(el("strong", bt.title || b.title));
+        row.append(el("p", "📈 Доход: " + b.income + "₽ / 10 мин", "cash-reward"));
+        if (b.pending_income > 0) {
+          totalPending += b.pending_income;
+          const pendingEl = el("p", "💰 Накоплено: " + b.pending_income + "₽", "cash-reward");
+          pendingEl.style.fontSize = "16px";
+          row.append(pendingEl);
+          row.append(btn("💵 Собрать", async () => {
+            const result = await api("businesses/" + b.id + "/collect", {});
+            sounds.cash();
+            box.close();
+            await refresh();
+            notice("💵 +" + result.income + "₽ собрано!");
+          }, "cash-btn"));
+        } else {
+          row.append(el("p", "⏳ Доход ещё не накопился", "muted"));
+        }
+        row.append(btn("🗺️ На карте", () => { box.close(); map.setView([b.lat, b.lng], 16); const m = bizMarkers.get(b.id); if (m) m.openPopup(); }));
+        c.append(row);
+      }
+      if (totalPending > 0) {
+        const totalEl = el("p", "💰 Всего к сбору: " + totalPending + "₽");
+        totalEl.style.cssText = "color: var(--neon-cash); font-size: 18px; font-weight: 700; text-align: center; margin: 16px 0;";
+        c.append(totalEl);
+        c.append(btn("💵 Собрать всё", async () => {
+          for (const b of myBiz) {
+            if (b.pending_income > 0) {
+              try { await api("businesses/" + b.id + "/collect", {}); } catch(e) {}
+            }
+          }
+          sounds.cash();
+          box.close();
+          await refresh();
+          notice("💵 Все доходы собраны!");
+        }, "cash-btn"));
+      }
     }
 
     function taskPanel(lat, lng) {
@@ -564,10 +631,9 @@
       c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
       const infoBox = el("div", bt.title);
       infoBox.className = "biz-card";
-      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + (bt.price === 0 ? 'БЕСПЛАТНО (тест)' : bt.price + '₽') + '</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
+      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: БЕСПЛАТНО (тест)</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
       c.append(infoBox);
       c.append(btn("🏪 Купить бизнес", async () => {
-        if (bt.price > 0 && state.me.cash < bt.price) throw new Error("Недостаточно денег");
         await api("businesses/0/buy", { type: selectedBizType, lat, lng });
         box.close(); pickingBiz = false; sounds.cash(); await refresh(); notice("🏪 Бизнес куплен! " + bt.title);
       }, "cash-btn"));
@@ -995,86 +1061,6 @@
         }
         row.append(btn("🗺️ На карте", () => { box.close(); map.setView([e.lat, e.lng], 16); const m = eventMarkers.get(e.id); if (m) m.openPopup(); }));
         c.append(row);
-      }
-    }
-
-    function buyBizPanel() {
-	  preselectedType = null;
-	  pickingBiz = false;
-      const c = panel("🏪 Купить бизнес (БЕСПЛАТНО для теста)");
-      c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
-      const bizGrid = el("div", undefined, "biz-grid");
-      selectedBizType = null;
-      for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
-        const opt = el("div", undefined, "biz-option");
-        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">БЕСПЛАТНО · ' + bt.income + '₽/10мин</span>';
-        opt.onclick = () => {
-          bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
-          opt.classList.add("selected");
-          selectedBizType = key;
-          sounds.click();
-        };
-        bizGrid.append(opt);
-      }
-      c.append(bizGrid);
-      c.append(btn("📍 Выбрать место на карте", () => {
-        if (!selectedBizType) { notice("⚠️ Сначала выберите тип бизнеса!"); return; }
-        box.close();
-        pickingBiz = true;
-        $("pick").hidden = false;
-        const bt = BUSINESS_TYPES[selectedBizType];
-        $("pick").textContent = "Нажмите на карту для размещения: " + bt.title;
-        map.getContainer().style.cursor = "crosshair";
-      }, "cash-btn"));
-    }
-
-    function myBizPanel() {
-      const c = panel("📊 Мои бизнесы");
-      const myBiz = businesses.filter(b => b.owner_id === state.me.id);
-      if (!myBiz.length) {
-        c.append(el("p", "У вас пока нет бизнесов. Купите первый!", "muted"));
-        c.append(btn("🏪 Купить бизнес", () => { box.close(); buyBizPanel(); }, "cash-btn"));
-        return;
-      }
-      let totalPending = 0;
-      for (const b of myBiz) {
-        const bt = BUSINESS_TYPES[b.type] || {};
-        const row = el("div", undefined, "row");
-        row.append(el("strong", bt.title || b.title));
-        row.append(el("p", "📈 Доход: " + b.income + "₽ / 10 мин", "cash-reward"));
-        if (b.pending_income > 0) {
-          totalPending += b.pending_income;
-          const pendingEl = el("p", "💰 Накоплено: " + b.pending_income + "₽", "cash-reward");
-          pendingEl.style.fontSize = "16px";
-          row.append(pendingEl);
-          row.append(btn("💵 Собрать", async () => {
-            const result = await api("businesses/" + b.id + "/collect", {});
-            sounds.cash();
-            box.close();
-            await refresh();
-            notice("💵 +" + result.income + "₽ собрано!");
-          }, "cash-btn"));
-        } else {
-          row.append(el("p", "⏳ Доход ещё не накопился", "muted"));
-        }
-        row.append(btn("🗺️ На карте", () => { box.close(); map.setView([b.lat, b.lng], 16); const m = bizMarkers.get(b.id); if (m) m.openPopup(); }));
-        c.append(row);
-      }
-      if (totalPending > 0) {
-        const totalEl = el("p", "💰 Всего к сбору: " + totalPending + "₽");
-        totalEl.style.cssText = "color: var(--neon-cash); font-size: 18px; font-weight: 700; text-align: center; margin: 16px 0;";
-        c.append(totalEl);
-        c.append(btn("💵 Собрать всё", async () => {
-          for (const b of myBiz) {
-            if (b.pending_income > 0) {
-              try { await api("businesses/" + b.id + "/collect", {}); } catch(e) {}
-            }
-          }
-          sounds.cash();
-          box.close();
-          await refresh();
-          notice("💵 Все доходы собраны!");
-        }, "cash-btn"));
       }
     }
 
