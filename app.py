@@ -1,6 +1,7 @@
 import os
 import secrets
 import time
+import random
 from functools import wraps
 from math import isfinite, radians, cos, sin, asin, sqrt
 from pathlib import Path
@@ -97,6 +98,14 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0
             )
         """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS random_events (
+                id SERIAL PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1,
+                lat REAL NOT NULL, lng REAL NOT NULL,
+                expires_at INTEGER NOT NULL, claimed_by INTEGER
+            )
+        """)
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN partner_code TEXT UNIQUE",
@@ -117,6 +126,7 @@ def init_db():
             CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
             CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
         """)
 
 
@@ -174,6 +184,33 @@ def coordinates():
 
 def pair(x, y):
     return min(x, y), max(x, y)
+
+
+def generate_random_event(center_lat, center_lng, radius_km=2):
+    event_types = [
+        {"type": "find", "title": "🎁 Находка", "description": "Ты нашёл кошелёк!", "hearts": (1, 2), "time": 600},
+        {"type": "bonus", "title": "⭐ Удача", "description": "Удача улыбнулась!", "hearts": (2, 3), "time": 300},
+        {"type": "quest", "title": "🎯 Мини-квест", "description": "Дойди за 3 минуты!", "hearts": (3, 4), "time": 180},
+        {"type": "rare", "title": "💎 Редкое", "description": "Большая награда!", "hearts": (4, 5), "time": 900},
+        {"type": "mystery", "title": "👻 Мистика", "description": "Странное место...", "hearts": (2, 3), "time": 480},
+    ]
+    event = random.choice(event_types)
+    angle = random.uniform(0, 2 * 3.14159)
+    distance = random.uniform(0.1, radius_km)
+    lat_offset = (distance / 111) * cos(angle)
+    lng_offset = (distance / (111 * cos(radians(center_lat)))) * sin(angle)
+    event_lat = center_lat + lat_offset
+    event_lng = center_lng + lng_offset
+    hearts = random.randint(event["hearts"][0], event["hearts"][1])
+    return {
+        "type": event["type"],
+        "title": event["title"],
+        "description": event["description"],
+        "hearts": hearts,
+        "lat": event_lat,
+        "lng": event_lng,
+        "expires_at": int(time.time()) + event["time"]
+    }
 
 
 @app.get("/")
@@ -754,6 +791,117 @@ def date_arrive(task_id):
         conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, partner_id))
         conn.commit()
     return jsonify(ok=True, hearts_earned=hearts)
+
+
+@app.get("/api/events")
+@auth
+def get_events():
+    uid = session["uid"]
+    now = int(time.time())
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("""
+            DELETE FROM random_events WHERE expires_at < %s
+        """, (now,))
+        conn.commit()
+        cur.execute("""
+            SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = %s
+            ORDER BY expires_at ASC
+        """, (uid,))
+        events = cur.fetchall()
+        cur.close()
+    else:
+        conn.execute("DELETE FROM random_events WHERE expires_at < ?", (now,))
+        conn.commit()
+        events = conn.execute("""
+            SELECT * FROM random_events WHERE claimed_by IS NULL OR claimed_by = ?
+            ORDER BY expires_at ASC
+        """, (uid,)).fetchall()
+    return jsonify(events=[dict(e) for e in events])
+
+
+@app.post("/api/events/<int:event_id>/claim")
+@auth
+def claim_event(event_id):
+    uid = session["uid"]
+    conn = db()
+    now = int(time.time())
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM random_events WHERE id = %s", (event_id,))
+        event = cur.fetchone()
+        if not event:
+            cur.close()
+            abort(404, "Событие не найдено")
+        if event["expires_at"] < now:
+            cur.close()
+            abort(400, "Событие истекло")
+        if event["claimed_by"] and event["claimed_by"] != uid:
+            cur.close()
+            abort(400, "Событие уже забрано")
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,)).fetchone()
+        if not me["lat"] or not me["lng"]:
+            cur.close()
+            abort(400, "Нужно опубликовать позицию")
+        dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
+        if dist > 50:
+            cur.close()
+            abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        cur.execute("UPDATE random_events SET claimed_by = %s WHERE id = %s", (uid, event_id))
+        conn.commit()
+        cur.close()
+    else:
+        event = conn.execute("SELECT * FROM random_events WHERE id = ?", (event_id,)).fetchone()
+        if not event:
+            abort(404, "Событие не найдено")
+        if event["expires_at"] < now:
+            abort(400, "Событие истекло")
+        if event["claimed_by"] and event["claimed_by"] != uid:
+            abort(400, "Событие уже забрано")
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
+        if not me["lat"] or not me["lng"]:
+            abort(400, "Нужно опубликовать позицию")
+        dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
+        if dist > 50:
+            abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        conn.execute("UPDATE random_events SET claimed_by = ? WHERE id = ?", (uid, event_id))
+        conn.commit()
+    return jsonify(ok=True, hearts=event["hearts"])
+
+
+@app.post("/api/events/generate")
+@auth
+def generate_event():
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me or not me["lat"] or not me["lng"]:
+            cur.close()
+            abort(400, "Нужно опубликовать позицию")
+        event = generate_random_event(me["lat"], me["lng"], radius_km=2)
+        cur.execute("""
+            INSERT INTO random_events(type, title, description, hearts, lat, lng, expires_at)
+            VALUES(%s, %s, %s, %s, %s, %s, %s) RETURNING id
+        """, (event["type"], event["title"], event["description"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
+        new_id = cur.fetchone()["id"]
+        conn.commit()
+        cur.close()
+    else:
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
+        if not me or not me["lat"] or not me["lng"]:
+            abort(400, "Нужно опубликовать позицию")
+        event = generate_random_event(me["lat"], me["lng"], radius_km=2)
+        cur = conn.execute("""
+            INSERT INTO random_events(type, title, description, hearts, lat, lng, expires_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?)
+        """, (event["type"], event["title"], event["description"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
+        new_id = cur.lastrowid
+        conn.commit()
+    return jsonify(ok=True, event_id=new_id)
 
 
 if __name__ == "__main__":

@@ -60,6 +60,11 @@
     .marker.reach .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 15px var(--neon-yellow); }
     .marker.talk .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 15px var(--neon-purple); }
     .marker.date .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 20px var(--neon-pink), 0 0 40px var(--neon-pink); }
+    .marker.event-find .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 20px var(--neon-yellow); }
+    .marker.event-bonus .marker-inner { background: var(--neon-mint); box-shadow: 0 0 20px var(--neon-mint); }
+    .marker.event-quest .marker-inner { background: var(--neon-orange); box-shadow: 0 0 20px var(--neon-orange); }
+    .marker.event-rare .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 20px var(--neon-purple); }
+    .marker.event-mystery .marker-inner { background: #888; box-shadow: 0 0 20px #888; }
     .marker.friend .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
     .marker.self .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 15px var(--neon-pink); }
     .marker.partner .marker-inner { background: var(--neon-red); color: #fff; box-shadow: 0 0 20px var(--neon-red); }
@@ -89,6 +94,7 @@
     .partner-section h3 { color: var(--neon-red); margin: 0 0 8px; font-size: 16px; text-shadow: 0 0 8px var(--neon-red); }
     .code-display { font-family: monospace; font-size: 20px; letter-spacing: 2px; color: var(--neon-yellow); background: rgba(0,0,0,0.5); padding: 8px 12px; border-radius: 8px; text-align: center; margin: 8px 0; border: 1px solid var(--neon-yellow); }
     .partner-box { background: rgba(255,51,102,0.15); border: 2px solid var(--neon-red); border-radius: 8px; padding: 10px; color: var(--neon-red); font-weight: 700; text-align: center; font-size: 16px; }
+    .event-timer { font-family: monospace; font-size: 14px; color: var(--neon-yellow); font-weight: 700; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -110,6 +116,7 @@
     <div id="controls">
       <button id="newTask" hidden>＋ Задание</button>
       <button id="dateTask" hidden>🌹 Свидание</button>
+      <button id="eventsBtn" hidden>🎲 События</button>
       <button id="tasksListBtn" hidden>📋 Задания</button>
       <button id="addFriend" hidden>Друг</button>
       <button id="friendsBtn" hidden>Друзья</button>
@@ -158,12 +165,15 @@
     let state = null, picking = false, noticeTimer, refreshVersion = 0;
     let watchId = null;
     const markers = new Map();
+    const eventMarkers = new Map();
     let currentRouteLayer = null;
     let currentRouteLayerRadar = null;
     let currentRouteTaskId = null;
     let mapCenteredOnUser = false;
     let lastPartnerNearby = false;
     let preselectedType = null;
+    let events = [];
+    let eventsTimer = null;
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
@@ -187,7 +197,8 @@
       task: () => { playTone(440, 0.08, "triangle"); setTimeout(() => playTone(554, 0.08, "triangle"), 80); },
       hearts: () => { playTone(880, 0.1, "sine"); setTimeout(() => playTone(1100, 0.15, "sine"), 100); },
       click: () => playTone(600, 0.05, "square", 0.08),
-      partner: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 120); setTimeout(() => playTone(784, 0.15, "sine"), 240); }
+      partner: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 120); setTimeout(() => playTone(784, 0.15, "sine"), 240); },
+      event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); }
     };
 
     function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -512,6 +523,28 @@
           const isPartner = item.kind === "partner";
           row.append(el("strong", p.name + (p.id === state.me.id ? " (Вы)" : isPartner ? " (Партнёр 💖)" : " (Друг)")), el("p", "Обновлено: " + stamp(p), "muted"));
           if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
+        } else if (item.kind === "event") {
+          const e = item.data;
+          const timeLeft = Math.max(0, e.expires_at - Math.floor(Date.now() / 1000));
+          const minutes = Math.floor(timeLeft / 60);
+          const seconds = timeLeft % 60;
+          const timeStr = minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+          row.append(el("strong", e.title), el("p", e.description, "muted"), el("p", "Награда: " + "❤️".repeat(e.hearts) + " (" + e.hearts + ")", "hearts-reward"));
+          const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
+          row.append(timerEl);
+          if (e.claimed_by === state.me.id) {
+            row.append(el("p", "✅ Вы забрали это событие!", "muted"));
+          } else if (!e.claimed_by) {
+            row.append(btn("🎁 Забрать награду", async () => {
+              const result = await api("events/" + e.id + "/claim", {});
+              sounds.complete();
+              box.close();
+              await refresh();
+              notice("🎉 +" + result.hearts + " ❤️ получено!");
+            }, "primary"));
+          } else {
+            row.append(el("p", "Уже забрано другим игроком", "muted"));
+          }
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча", date: "🌹 Свидание" };
@@ -651,12 +684,36 @@
       } else { $("bonus-display").hidden = true; lastPartnerNearby = false; }
       $("newTask").hidden = !state.me;
       $("dateTask").hidden = !state.me || !state.partner;
+      $("eventsBtn").hidden = !state.me;
       $("tasksListBtn").hidden = !state.me;
       $("addFriend").hidden = !state.me;
       $("friendsBtn").hidden = !state.me;
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { $("newTask").disabled = true; $("dateTask").disabled = true; }
       else { $("newTask").disabled = false; $("dateTask").disabled = false; }
+    }
+
+    function drawEvents() {
+      const now = Math.floor(Date.now() / 1000);
+      for (const [id, marker] of eventMarkers) {
+        const event = events.find(e => e.id === id);
+        if (!event || event.expires_at < now) {
+          map.removeLayer(marker);
+          eventMarkers.delete(id);
+        }
+      }
+      for (const event of events) {
+        if (eventMarkers.has(event.id)) continue;
+        if (event.expires_at < now) continue;
+        const cls = "event-" + event.type;
+        const glyphs = { find: "🎁", bonus: "⭐", quest: "🎯", rare: "💎", mystery: "👻" };
+        const glyph = glyphs[event.type] || "❓";
+        const marker = L.marker([event.lat, event.lng], {
+          icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner">' + glyph + '</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: event.title, alt: event.title, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "event", data: event }]));
+        eventMarkers.set(event.id, marker);
+      }
     }
 
     function tasksListPanel() {
@@ -715,6 +772,55 @@
       if (other.length) renderSection("🌍 Другие задания", other);
     }
 
+    function eventsPanel() {
+      const c = panel("🎲 Случайные события");
+      const now = Math.floor(Date.now() / 1000);
+      const activeEvents = events.filter(e => e.expires_at > now);
+      if (!activeEvents.length) {
+        c.append(el("p", "Нет активных событий.", "muted"));
+        c.append(btn("🎲 Создать случайное событие", async () => {
+          await api("events/generate", {});
+          sounds.event();
+          await refresh();
+          eventsPanel();
+          notice("🎲 Новое событие появилось на карте!");
+        }, "primary"));
+        return;
+      }
+      c.append(btn("🎲 Создать ещё одно событие", async () => {
+        await api("events/generate", {});
+        sounds.event();
+        await refresh();
+        eventsPanel();
+        notice("🎲 Новое событие появилось на карте!");
+      }, "primary"));
+      for (const e of activeEvents) {
+        const row = el("div", undefined, "row");
+        const timeLeft = e.expires_at - now;
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        const timeStr = minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+        row.append(el("strong", e.title), el("p", e.description, "muted"), el("p", "Награда: " + "❤️".repeat(e.hearts) + " (" + e.hearts + ")", "hearts-reward"));
+        const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
+        row.append(timerEl);
+        if (e.claimed_by === state.me.id) {
+          row.append(el("p", "✅ Вы забрали это событие!", "muted"));
+        } else if (!e.claimed_by) {
+          row.append(btn("🎁 Забрать", async () => {
+            const result = await api("events/" + e.id + "/claim", {});
+            sounds.complete();
+            box.close();
+            await refresh();
+            notice("🎉 +" + result.hearts + " ❤️ получено!");
+          }, "primary"));
+        } else {
+          row.append(el("p", "Уже забрано", "muted"));
+        }
+        row.append(btn("🗺️ На карте", () => { box.close(); map.setView([e.lat, e.lng], 16); const m = eventMarkers.get(e.id); if (m) m.openPopup(); }));
+        c.append(row);
+      }
+    }
+
     async function refresh() {
       const version = ++refreshVersion;
       try {
@@ -724,7 +830,7 @@
         if (!state.me) {
           $("who").textContent = "Гость"; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true; $("tasksListBtn").hidden = true;
+          $("newTask").hidden = true; $("dateTask").hidden = true; $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
           $("addFriend").hidden = true; $("friendsBtn").hidden = true;
           $("account").textContent = "Войти"; return;
         }
@@ -732,13 +838,16 @@
         if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
           map.setView([state.me.lat, state.me.lng], 15); mapCenteredOnUser = true;
         }
+        const eventsResult = await apiGet("events");
+        events = eventsResult.events;
+        drawEvents();
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
           state = null; mapCenteredOnUser = false; lastPartnerNearby = false;
           $("who").textContent = "Гость"; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true; $("tasksListBtn").hidden = true;
+          $("newTask").hidden = true; $("dateTask").hidden = true; $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
           $("addFriend").hidden = true; $("friendsBtn").hidden = true;
           $("account").textContent = "Войти"; authPanel();
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
@@ -750,6 +859,7 @@
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
     $("dateTask").onclick = requireUser(startDateTask);
+    $("eventsBtn").onclick = requireUser(eventsPanel);
     $("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();
     setInterval(() => { if (state && !document.hidden) refresh(); }, 4000);
