@@ -843,13 +843,12 @@ def claim_event(event_id):
         if event["claimed_by"] and event["claimed_by"] != uid:
             cur.close()
             abort(400, "Событие уже забрано")
-        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
-        me = cur.fetchone()
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,)).fetchone()
         if not me or not me["lat"] or not me["lng"]:
             cur.close()
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 5550:
+        if dist > 50:
             cur.close()
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
         hearts = event["hearts"]
