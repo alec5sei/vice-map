@@ -252,19 +252,17 @@ function tasksListPanel() {
     return;
   }
   
-  // Функция сортировки: сначала по статусу, потом по награде
+  // Сортировка: сначала по статусу, потом по награде
   function sortTasks(tasks) {
     const statusOrder = { accepted: 0, pending: 1, done: 2 };
     return tasks.sort((a, b) => {
-      // Сначала по статусу
       const statusDiff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
       if (statusDiff !== 0) return statusDiff;
-      // Потом по убыванию награды
       return b.hearts - a.hearts;
     });
   }
   
-  // Группируем и сортируем задания
+  // ИСПРАВЛЕНО: правильная фильтрация по статусу
   const myTasks = sortTasks(state.tasks.filter(t => t.assignee === state.me.id));
   const myCreated = sortTasks(state.tasks.filter(t => t.owner === state.me.id && t.assignee !== state.me.id));
   const other = sortTasks(state.tasks.filter(t => t.owner !== state.me.id && t.assignee !== state.me.id));
@@ -276,104 +274,102 @@ function tasksListPanel() {
   };
   const typeIcons = { delivery: "🚗", pickup: "📦", reach: "📍", talk: "🗣️" };
   
-function renderSection(title, tasks) {
-  if (!tasks.length) return;
-  const header = el("h3", title);
-  header.style.cssText = "color: var(--neon-mint); margin: 16px 0 8px; font-size: 16px;";
-  c.append(header);
-  
-  // Группируем по статусу внутри секции
-  const byStatus = { accepted: [], pending: [], done: [] };
-  tasks.forEach(t => {
-    if (byStatus[t.status]) byStatus[t.status].push(t);
-    else byStatus.pending.push(t);
-  });
-  
-  const statusLabels = {
-    accepted: "✅ В выполнении",
-    pending: "⏳ Ожидает",
-    done: "✓ Выполнено"
-  };
-  
-  for (const [status, statusTasks] of Object.entries(byStatus)) {
-    if (!statusTasks.length) continue;
+  function renderSection(title, tasks) {
+    if (!tasks.length) return;
+    const header = el("h3", title);
+    header.style.cssText = "color: var(--neon-mint); margin: 16px 0 8px; font-size: 16px;";
+    c.append(header);
     
-    // Подзаголовок статуса
-    const subHeader = el("div", statusLabels[status] || status);
-    subHeader.style.cssText = "color: var(--neon-yellow); font-size: 13px; font-weight: 600; margin: 12px 0 6px; padding: 4px 8px; background: rgba(255,204,0,0.1); border-radius: 6px;";
-    c.append(subHeader);
+    // ИСПРАВЛЕНО: группируем задания ТОЛЬКО по их реальному статусу
+    const byStatus = { accepted: [], pending: [], done: [] };
+    tasks.forEach(t => {
+      // Проверяем, что статус существует и добавляем в правильную группу
+      if (t.status && byStatus[t.status]) {
+        byStatus[t.status].push(t);
+      } else {
+        // Если статус неизвестен, считаем как pending
+        byStatus.pending.push(t);
+      }
+    });
     
-    for (const t of tasks) {
-      const row = el("div", undefined, "row");
-      row.append(
-        el("strong", `${typeIcons[t.type] || "📍"} ${t.title}`),
-        el("p", `Награда: ${"❤️".repeat(t.hearts)} (${t.hearts})`, "hearts-reward"),
-        el("p", `Статус: ${statusText[t.status] || t.status}`, t.status === "accepted" ? "" : "muted"),
-        el("p", `Автор: ${t.owner_name} · Исполнитель: ${t.assignee_name}`, "muted")
-      );
+    for (const [status, statusTasks] of Object.entries(byStatus)) {
+      if (!statusTasks.length) continue;
       
-      // Кнопки действий
-      const btnBar = el("div", undefined, "bar");
+      const subHeader = el("div", statusText[status] || status);
+      subHeader.style.cssText = "color: var(--neon-yellow); font-size: 13px; font-weight: 600; margin: 12px 0 6px; padding: 4px 8px; background: rgba(255,204,0,0.1); border-radius: 6px;";
+      c.append(subHeader);
       
-      if (t.assignee === state.me.id && t.status === "pending") {
-        btnBar.append(btn("✅ Принять", async () => {
-          await api(`tasks/${t.id}/accept`, {});
-          sounds.accept();
-          box.close();
-          await refresh();
-          notice("Задание принято!");
-        }, "accept"));
+      for (const t of statusTasks) {
+        const row = el("div", undefined, "row");
+        row.append(
+          el("strong", `${typeIcons[t.type] || "📍"} ${t.title}`),
+          el("p", `Награда: ${"❤️".repeat(t.hearts)} (${t.hearts})`, "hearts-reward"),
+          el("p", `Автор: ${t.owner_name} · Исполнитель: ${t.assignee_name}`, "muted")
+        );
+        
+        const btnBar = el("div", undefined, "bar");
+        
+        if (t.assignee === state.me.id && t.status === "pending") {
+          btnBar.append(btn("✅ Принять", async () => {
+            await api(`tasks/${t.id}/accept`, {});
+            sounds.accept();
+            box.close();
+            await refresh();
+            notice("Задание принято!");
+          }, "accept"));
+        }
+        
+        if (t.assignee === state.me.id && t.status === "accepted") {
+          btnBar.append(btn("🗺️ На карте", () => {
+            box.close();
+            map.setView([t.lat, t.lng], 15);
+            const m = markers.get(pointKey(t));
+            if (m) m.marker.openPopup();
+          }));
+          btnBar.append(btn("✓ Выполнено", async () => {
+            await api(`tasks/${t.id}/done`, {});
+            sounds.complete();
+            box.close();
+            await refresh();
+            notice("Отмечено выполненным!");
+          }, "primary"));
+          btnBar.append(btn("🚫 Отказаться", async () => {
+            if (!confirm("Отказаться от задания?")) return;
+            await api(`tasks/${t.id}/decline`, {});
+            sounds.decline();
+            box.close();
+            await refresh();
+            notice("Вы отказались");
+          }, "decline"));
+        }
+        
+        if (t.status === "done" && t.owner === state.me.id) {
+          btnBar.append(btn("🗺️ На карте", () => {
+            box.close();
+            map.setView([t.lat, t.lng], 15);
+            const m = markers.get(pointKey(t));
+            if (m) m.marker.openPopup();
+          }));
+          btnBar.append(btn("✓ Подтвердить", async () => {
+            if (!confirm("Подтвердить выполнение?")) return;
+            await api(`tasks/${t.id}/remove`, {});
+            sounds.complete();
+            box.close();
+            await refresh();
+          }));
+        }
+        
+        if (btnBar.children.length) row.append(btnBar);
+        c.append(row);
       }
-      
-      if (t.assignee === state.me.id && t.status === "accepted") {
-        btnBar.append(btn("🗺️ На карте", () => {
-          box.close();
-          map.setView([t.lat, t.lng], 15);
-          const m = markers.get(pointKey(t));
-          if (m) m.marker.openPopup();
-        }));
-        btnBar.append(btn("✓ Выполнено", async () => {
-          await api(`tasks/${t.id}/done`, {});
-          sounds.complete();
-          box.close();
-          await refresh();
-          notice("Отмечено выполненным!");
-        }, "primary"));
-        btnBar.append(btn("🚫 Отказаться", async () => {
-          if (!confirm("Отказаться от задания?")) return;
-          await api(`tasks/${t.id}/decline`, {});
-          sounds.decline();
-          box.close();
-          await refresh();
-          notice("Вы отказались");
-        }, "decline"));
-      }
-      
-      if (t.status === "done" && t.owner === state.me.id) {
-        btnBar.append(btn("🗺️ На карте", () => {
-          box.close();
-          map.setView([t.lat, t.lng], 15);
-          const m = markers.get(pointKey(t));
-          if (m) m.marker.openPopup();
-        }));
-        btnBar.append(btn("✓ Подтвердить", async () => {
-          if (!confirm("Подтвердить выполнение?")) return;
-          await api(`tasks/${t.id}/remove`, {});
-          sounds.complete();
-          box.close();
-          await refresh();
-        }));
-      }
-      
-      if (btnBar.children.length) row.append(btnBar);
-      c.append(row);
     }
   }
-}
+  
   renderSection("🎯 Мои задания (я исполнитель)", myTasks);
   renderSection("📝 Заданные мной", myCreated);
   if (other.length) renderSection("🌍 Другие задания", other);
 }
+
     function friendsPanel() {
       const c = panel("Друзья и заявки");
       if (!state.links.length) { c.append(el("p", "Пока никого нет. Отправьте заявку по нику.", "muted")); }
