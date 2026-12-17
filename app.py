@@ -861,36 +861,36 @@ def claim_event(event_id):
     conn = db()
     now = int(time.time())
     if USE_POSTGRES:
-    cur = conn.cursor()
-    cur.execute("SELECT * FROM random_events WHERE id = %s", (event_id,))
-    event = cur.fetchone()
-    if not event:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM random_events WHERE id = %s", (event_id,))
+        event = cur.fetchone()
+        if not event:
+            cur.close()
+            abort(404, "Событие не найдено")
+        if event["expires_at"] < now:
+            cur.close()
+            abort(400, "Событие истекло")
+        if event["claimed_by"] and event["claimed_by"] != uid:
+            cur.close()
+            abort(400, "Событие уже забрано")
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me or not me["lat"] or not me["lng"]:
+            cur.close()
+            abort(400, "Нужно опубликовать позицию")
+        dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
+        if dist > 50:
+            cur.close()
+            abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        cash = event["cash"]
+        hearts = event["hearts"]
+        cur.execute("UPDATE random_events SET claimed_by = %s WHERE id = %s", (uid, event_id))
+        if cash > 0:
+            cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (cash, uid))
+        if hearts > 0:
+            cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
+        conn.commit()
         cur.close()
-        abort(404, "Событие не найдено")
-    if event["expires_at"] < now:
-        cur.close()
-        abort(400, "Событие истекло")
-    if event["claimed_by"] and event["claimed_by"] != uid:
-        cur.close()
-        abort(400, "Событие уже забрано")
-    cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
-    me = cur.fetchone()
-    if not me or not me["lat"] or not me["lng"]:
-        cur.close()
-        abort(400, "Нужно опубликовать позицию")
-    dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-    if dist > 50:
-        cur.close()
-        abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
-    cash = event["cash"]
-    hearts = event["hearts"]
-    cur.execute("UPDATE random_events SET claimed_by = %s WHERE id = %s", (uid, event_id))
-    if cash > 0:
-        cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (cash, uid))
-    if hearts > 0:
-        cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
-    conn.commit()
-    cur.close()
     else:
         event = conn.execute("SELECT * FROM random_events WHERE id = ?", (event_id,)).fetchone()
         if not event:
