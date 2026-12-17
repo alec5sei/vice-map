@@ -258,6 +258,7 @@
     let watchId = null; 
     const markers = new Map();
     let currentRouteLayer = null;
+    let currentRouteLayerRadar = null;
     let currentRouteTaskId = null;
     let mapCenteredOnUser = false;
 
@@ -587,43 +588,52 @@
       taskPanel(pos.lat, pos.lng);
     });
 
-    function removeRoute() {
-      if (currentRouteLayer) {
-        map.removeLayer(currentRouteLayer);
-        currentRouteLayer = null;
-        currentRouteTaskId = null;
-      }
-    }
+function removeRoute() {
+  if (currentRouteLayer) {
+    map.removeLayer(currentRouteLayer);
+    currentRouteLayer = null;
+  }
+  if (currentRouteLayerRadar) {
+    radarMap.removeLayer(currentRouteLayerRadar);
+    currentRouteLayerRadar = null;
+  }
+  currentRouteTaskId = null;
+}
 
-    async function showRouteForTask(task) {
-      try {
-        let userLat, userLng;
-        if (state.me.lat && state.me.lng) {
-          userLat = state.me.lat; userLng = state.me.lng;
-        } else {
-          const pos = await new Promise((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000})
-          );
-          userLat = pos.latitude; userLng = pos.longitude;
-        }
-        const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
-        const response = await fetch(url);
-        const data = await response.json();
-        if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
-        const route = data.routes[0];
-        const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
-        const distanceKm = (route.distance / 1000).toFixed(1);
-        const durationMin = Math.round(route.duration / 60);
-        removeRoute();
-        currentRouteLayer = L.polyline(coordinates, {
-          color: "#ffcc00", weight: 6, opacity: 0.95, dashArray: '10, 8', lineCap: 'round'
-        }).addTo(map);
-        currentRouteTaskId = task.id;
-        map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
-        sounds.accept();
-        notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
-      } catch (e) { notice("Ошибка маршрута: " + e.message); }
+async function showRouteForTask(task) {
+  try {
+    let userLat, userLng;
+    if (state.me.lat && state.me.lng) {
+      userLat = state.me.lat; userLng = state.me.lng;
+    } else {
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(p => resolve(p.coords), reject, {timeout: 10000})
+      );
+      userLat = pos.latitude; userLng = pos.longitude;
     }
+    const url = `https://router.project-osrm.org/route/v1/driving/${userLng},${userLat};${task.lng},${task.lat}?overview=full&geometries=geojson`;
+    const response = await fetch(url);
+    const data = await response.json();
+    if (data.code !== "Ok" || !data.routes.length) { notice("⚠️ Не удалось построить маршрут"); return; }
+    const route = data.routes[0];
+    const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
+    const distanceKm = (route.distance / 1000).toFixed(1);
+    const durationMin = Math.round(route.duration / 60);
+    removeRoute();
+    // Маршрут на основной карте
+    currentRouteLayer = L.polyline(coordinates, {
+      color: "#ffcc00", weight: 6, opacity: 0.95, dashArray: '10, 8', lineCap: 'round'
+    }).addTo(map);
+    // Маршрут на радаре
+    currentRouteLayerRadar = L.polyline(coordinates, {
+      color: "#ffcc00", weight: 3, opacity: 0.9, dashArray: '5, 4', lineCap: 'round'
+    }).addTo(radarMap);
+    currentRouteTaskId = task.id;
+    map.fitBounds(currentRouteLayer.getBounds(), {padding: [60, 60]});
+    sounds.accept();
+    notice(`📍 Маршрут: ${distanceKm} км, ~${durationMin} мин`);
+  } catch (e) { notice("Ошибка маршрута: " + e.message); }
+}
 
     function popup(items) {
       const root = el("div");
