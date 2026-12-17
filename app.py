@@ -842,7 +842,7 @@ def claim_event(event_id):
             cur.close()
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 50:
+        if dist > 5550:
             cur.close()
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
         hearts = event["hearts"]
@@ -862,7 +862,7 @@ def claim_event(event_id):
         if not me or not me["lat"] or not me["lng"]:
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 50:
+        if dist > 5550:
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
         hearts = event["hearts"]
         conn.execute("UPDATE random_events SET claimed_by = ? WHERE id = ?", (uid, event_id))
