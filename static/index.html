@@ -252,10 +252,22 @@ function tasksListPanel() {
     return;
   }
   
-  // Группируем задания
-  const myTasks = state.tasks.filter(t => t.assignee === state.me.id);
-  const myCreated = state.tasks.filter(t => t.owner === state.me.id && t.assignee !== state.me.id);
-  const other = state.tasks.filter(t => t.owner !== state.me.id && t.assignee !== state.me.id);
+  // Функция сортировки: сначала по статусу, потом по награде
+  function sortTasks(tasks) {
+    const statusOrder = { accepted: 0, pending: 1, done: 2 };
+    return tasks.sort((a, b) => {
+      // Сначала по статусу
+      const statusDiff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
+      if (statusDiff !== 0) return statusDiff;
+      // Потом по убыванию награды
+      return b.hearts - a.hearts;
+    });
+  }
+  
+  // Группируем и сортируем задания
+  const myTasks = sortTasks(state.tasks.filter(t => t.assignee === state.me.id));
+  const myCreated = sortTasks(state.tasks.filter(t => t.owner === state.me.id && t.assignee !== state.me.id));
+  const other = sortTasks(state.tasks.filter(t => t.owner !== state.me.id && t.assignee !== state.me.id));
   
   const statusText = { 
     pending: "⏳ Ожидает", 
@@ -264,11 +276,32 @@ function tasksListPanel() {
   };
   const typeIcons = { delivery: "🚗", pickup: "📦", reach: "📍", talk: "🗣️" };
   
-  function renderSection(title, tasks) {
-    if (!tasks.length) return;
-    const header = el("h3", title);
-    header.style.cssText = "color: var(--neon-mint); margin: 16px 0 8px; font-size: 16px;";
-    c.append(header);
+function renderSection(title, tasks) {
+  if (!tasks.length) return;
+  const header = el("h3", title);
+  header.style.cssText = "color: var(--neon-mint); margin: 16px 0 8px; font-size: 16px;";
+  c.append(header);
+  
+  // Группируем по статусу внутри секции
+  const byStatus = { accepted: [], pending: [], done: [] };
+  tasks.forEach(t => {
+    if (byStatus[t.status]) byStatus[t.status].push(t);
+    else byStatus.pending.push(t);
+  });
+  
+  const statusLabels = {
+    accepted: "✅ В выполнении",
+    pending: "⏳ Ожидает",
+    done: "✓ Выполнено"
+  };
+  
+  for (const [status, statusTasks] of Object.entries(byStatus)) {
+    if (!statusTasks.length) continue;
+    
+    // Подзаголовок статуса
+    const subHeader = el("div", statusLabels[status] || status);
+    subHeader.style.cssText = "color: var(--neon-yellow); font-size: 13px; font-weight: 600; margin: 12px 0 6px; padding: 4px 8px; background: rgba(255,204,0,0.1); border-radius: 6px;";
+    c.append(subHeader);
     
     for (const t of tasks) {
       const row = el("div", undefined, "row");
@@ -336,7 +369,7 @@ function tasksListPanel() {
       c.append(row);
     }
   }
-  
+}
   renderSection("🎯 Мои задания (я исполнитель)", myTasks);
   renderSection("📝 Заданные мной", myCreated);
   if (other.length) renderSection("🌍 Другие задания", other);
