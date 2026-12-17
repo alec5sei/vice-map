@@ -104,8 +104,9 @@
     <div id="hearts-display" hidden>❤️ 0</div>
     <div id="controls">
       <button id="newTask" hidden>＋ Задание</button>
+      <button id="tasksListBtn" hidden>📋 Задания</button>
       <button id="addFriend" hidden>Друг</button>
-      <button id="friendsBtn" hidden>Список</button>
+      <button id="friendsBtn" hidden>Друзья</button>
       <button id="account">Войти</button>
     </div>
   </div>
@@ -243,6 +244,103 @@
     function stamp(p) { if (!p.located_at) return "неизвестно"; return new Date(p.located_at * 1000).toLocaleTimeString("ru-RU", {hour: '2-digit', minute:'2-digit'}); }
     function goTo(p) { if (box.open) box.close(); map.setView([p.lat, p.lng], 15); const m = markers.get(pointKey(p)); if (m) m.marker.openPopup(); }
     
+function tasksListPanel() {
+  const c = panel("📋 Все задания");
+  
+  if (!state.tasks.length) {
+    c.append(el("p", "Заданий пока нет.", "muted"));
+    return;
+  }
+  
+  // Группируем задания
+  const myTasks = state.tasks.filter(t => t.assignee === state.me.id);
+  const myCreated = state.tasks.filter(t => t.owner === state.me.id && t.assignee !== state.me.id);
+  const other = state.tasks.filter(t => t.owner !== state.me.id && t.assignee !== state.me.id);
+  
+  const statusText = { 
+    pending: "⏳ Ожидает", 
+    accepted: "✅ В выполнении", 
+    done: "✓ Выполнено" 
+  };
+  const typeIcons = { delivery: "🚗", pickup: "📦", reach: "📍", talk: "🗣️" };
+  
+  function renderSection(title, tasks) {
+    if (!tasks.length) return;
+    const header = el("h3", title);
+    header.style.cssText = "color: var(--neon-mint); margin: 16px 0 8px; font-size: 16px;";
+    c.append(header);
+    
+    for (const t of tasks) {
+      const row = el("div", undefined, "row");
+      row.append(
+        el("strong", `${typeIcons[t.type] || "📍"} ${t.title}`),
+        el("p", `Награда: ${"❤️".repeat(t.hearts)} (${t.hearts})`, "hearts-reward"),
+        el("p", `Статус: ${statusText[t.status] || t.status}`, t.status === "accepted" ? "" : "muted"),
+        el("p", `Автор: ${t.owner_name} · Исполнитель: ${t.assignee_name}`, "muted")
+      );
+      
+      // Кнопки действий
+      const btnBar = el("div", undefined, "bar");
+      
+      if (t.assignee === state.me.id && t.status === "pending") {
+        btnBar.append(btn("✅ Принять", async () => {
+          await api(`tasks/${t.id}/accept`, {});
+          sounds.accept();
+          box.close();
+          await refresh();
+          notice("Задание принято!");
+        }, "accept"));
+      }
+      
+      if (t.assignee === state.me.id && t.status === "accepted") {
+        btnBar.append(btn("🗺️ На карте", () => {
+          box.close();
+          map.setView([t.lat, t.lng], 15);
+          const m = markers.get(pointKey(t));
+          if (m) m.marker.openPopup();
+        }));
+        btnBar.append(btn("✓ Выполнено", async () => {
+          await api(`tasks/${t.id}/done`, {});
+          sounds.complete();
+          box.close();
+          await refresh();
+          notice("Отмечено выполненным!");
+        }, "primary"));
+        btnBar.append(btn("🚫 Отказаться", async () => {
+          if (!confirm("Отказаться от задания?")) return;
+          await api(`tasks/${t.id}/decline`, {});
+          sounds.decline();
+          box.close();
+          await refresh();
+          notice("Вы отказались");
+        }, "decline"));
+      }
+      
+      if (t.status === "done" && t.owner === state.me.id) {
+        btnBar.append(btn("🗺️ На карте", () => {
+          box.close();
+          map.setView([t.lat, t.lng], 15);
+          const m = markers.get(pointKey(t));
+          if (m) m.marker.openPopup();
+        }));
+        btnBar.append(btn("✓ Подтвердить", async () => {
+          if (!confirm("Подтвердить выполнение?")) return;
+          await api(`tasks/${t.id}/remove`, {});
+          sounds.complete();
+          box.close();
+          await refresh();
+        }));
+      }
+      
+      if (btnBar.children.length) row.append(btnBar);
+      c.append(row);
+    }
+  }
+  
+  renderSection("🎯 Мои задания (я исполнитель)", myTasks);
+  renderSection("📝 Заданные мной", myCreated);
+  if (other.length) renderSection("🌍 Другие задания", other);
+}
     function friendsPanel() {
       const c = panel("Друзья и заявки");
       if (!state.links.length) { c.append(el("p", "Пока никого нет. Отправьте заявку по нику.", "muted")); }
@@ -495,7 +593,7 @@
       $("who").textContent = state.me ? state.me.name : "Гость";
       if (state.me) { $("hearts-display").hidden = false; $("hearts-display").textContent = "❤️ " + state.me.hearts; }
       else { $("hearts-display").hidden = true; }
-      $("newTask").hidden = !state.me; $("addFriend").hidden = !state.me; $("friendsBtn").hidden = !state.me;
+      $("newTask").hidden = !state.me; $("addFriend").hidden = !state.me; $("friendsBtn").hidden = !state.me; $("tasksListBtn").hidden = !state.me;
       const activeTask = state.tasks.find(t => t.assignee === state.me.id && t.status === "accepted");
       if (activeTask) { $("newTask").disabled = true; $("newTask").title = "Сначала завершите текущее задание"; }
       else { $("newTask").disabled = false; $("newTask").title = ""; }
@@ -531,6 +629,7 @@
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
+    $("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();
     setInterval(() => { if (state && !document.hidden) refresh(); }, 4000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
