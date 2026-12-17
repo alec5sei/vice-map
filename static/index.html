@@ -16,6 +16,7 @@
       --neon-purple: #b026ff;
       --neon-green: #39ff14;
       --neon-red: #ff3366;
+      --neon-cash: #00ff88;
       --panel: #0a0514;
       --line: #2a1540;
     }
@@ -28,6 +29,7 @@
     .bar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
     #who { margin-left: 5px; color: #fff; font-weight: 600; text-shadow: 0 0 8px var(--neon-mint); }
     #hearts-display { margin-left: 8px; color: var(--neon-pink); font-weight: 700; text-shadow: 0 0 8px var(--neon-pink); font-size: 16px; }
+    #cash-display { margin-left: 8px; color: var(--neon-cash); font-weight: 700; text-shadow: 0 0 8px var(--neon-cash); font-size: 16px; }
     #partner-display { margin-left: 8px; color: var(--neon-red); font-weight: 700; text-shadow: 0 0 8px var(--neon-red); font-size: 14px; }
     #bonus-display { margin-left: 8px; color: var(--neon-yellow); font-weight: 700; text-shadow: 0 0 8px var(--neon-yellow); font-size: 13px; }
     #controls { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -36,6 +38,7 @@
     button:hover { background: rgba(0, 240, 255, 0.25); box-shadow: 0 0 15px var(--neon-mint); }
     button.primary { background: var(--neon-pink); color: #fff; border-color: var(--neon-pink); font-weight: 750; }
     button.primary:hover { background: #ff4da6; box-shadow: 0 0 20px var(--neon-pink); }
+    button.cash-btn { background: var(--neon-cash); color: #000; border-color: var(--neon-cash); font-weight: 700; }
     button:disabled { opacity: .55; cursor: wait; }
     button.active-track { background: var(--neon-green); color: #000; border-color: var(--neon-green); font-weight: 700; }
     button.accept { background: var(--neon-mint); color: #000; border-color: var(--neon-mint); font-weight: 700; }
@@ -65,6 +68,11 @@
     .marker.event-quest .marker-inner { background: var(--neon-orange); box-shadow: 0 0 20px var(--neon-orange); }
     .marker.event-rare .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 20px var(--neon-purple); }
     .marker.event-mystery .marker-inner { background: #888; box-shadow: 0 0 20px #888; }
+    .marker.biz-kiosk .marker-inner { background: #8B4513; color: #fff; box-shadow: 0 0 15px #8B4513; }
+    .marker.biz-cafe .marker-inner { background: #6F4E37; color: #fff; box-shadow: 0 0 15px #6F4E37; }
+    .marker.biz-fastfood .marker-inner { background: #FF6347; color: #fff; box-shadow: 0 0 15px #FF6347; }
+    .marker.biz-shop .marker-inner { background: #4682B4; color: #fff; box-shadow: 0 0 15px #4682B4; }
+    .marker.biz-office .marker-inner { background: #708090; color: #fff; box-shadow: 0 0 15px #708090; }
     .marker.friend .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
     .marker.self .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 15px var(--neon-pink); }
     .marker.partner .marker-inner { background: var(--neon-red); color: #fff; box-shadow: 0 0 20px var(--neon-red); }
@@ -76,7 +84,7 @@
     .type-option.selected { border-color: var(--neon-pink); background: rgba(255, 45, 149, 0.2); }
     .type-option .icon { font-size: 28px; display: block; margin-bottom: 4px; }
     .type-option .label { font-size: 13px; font-weight: 600; color: #fff; }
-    .hearts-selector { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
+    .hearts-selector, .cash-input { display: flex; gap: 8px; justify-content: center; margin: 12px 0; align-items: center; }
     .heart-btn { font-size: 28px; cursor: pointer; background: none; border: 2px solid var(--line); border-radius: 8px; padding: 4px 8px; transition: 0.2s; filter: grayscale(100%) opacity(0.4); }
     .heart-btn.selected { filter: none; border-color: var(--neon-pink); box-shadow: 0 0 15px var(--neon-pink); transform: scale(1.15); }
     .heart-btn:hover { filter: none; transform: scale(1.1); }
@@ -85,6 +93,7 @@
     .error { color: #ff6b9d; font-size: 13px; margin-top: 8px; }
     .route-info { background: rgba(255, 204, 0, 0.15); border: 2px solid var(--neon-yellow); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px; color: var(--neon-yellow); }
     .hearts-reward { color: var(--neon-pink); font-weight: 700; }
+    .cash-reward { color: var(--neon-cash); font-weight: 700; }
     #radar { position: fixed; z-index: 500; bottom: 20px; right: 20px; width: 180px; height: 180px; border: 3px solid var(--neon-mint); border-radius: 50%; overflow: hidden; box-shadow: 0 0 25px var(--neon-mint); background: #000; }
     #radar-map { width: 100%; height: 100%; }
     #radar .leaflet-control-zoom { display: none; }
@@ -95,6 +104,15 @@
     .code-display { font-family: monospace; font-size: 20px; letter-spacing: 2px; color: var(--neon-yellow); background: rgba(0,0,0,0.5); padding: 8px 12px; border-radius: 8px; text-align: center; margin: 8px 0; border: 1px solid var(--neon-yellow); }
     .partner-box { background: rgba(255,51,102,0.15); border: 2px solid var(--neon-red); border-radius: 8px; padding: 10px; color: var(--neon-red); font-weight: 700; text-align: center; font-size: 16px; }
     .event-timer { font-family: monospace; font-size: 14px; color: var(--neon-yellow); font-weight: 700; }
+    .biz-card { background: rgba(0,255,136,0.1); border: 2px solid var(--neon-cash); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .biz-card h4 { margin: 0 0 8px; color: var(--neon-cash); font-size: 16px; }
+    .biz-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+    .biz-option { background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; cursor: pointer; transition: 0.2s; }
+    .biz-option:hover { border-color: var(--neon-cash); }
+    .biz-option.selected { border-color: var(--neon-cash); background: rgba(0,255,136,0.2); }
+    .biz-option .icon { font-size: 24px; display: block; }
+    .biz-option .label { font-size: 12px; font-weight: 600; color: #fff; }
+    .biz-option .price { font-size: 11px; color: var(--neon-cash); }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -110,12 +128,15 @@
   <div id="hud">
     <div class="brand">VICE <span>ATLAS</span></div>
     <div id="who">Гость</div>
+    <div id="cash-display" hidden>💵 0₽</div>
     <div id="hearts-display" hidden>❤️ 0</div>
     <div id="partner-display" hidden></div>
     <div id="bonus-display" hidden></div>
     <div id="controls">
       <button id="newTask" hidden>＋ Задание</button>
       <button id="dateTask" hidden>🌹 Свидание</button>
+      <button id="buyBizBtn" hidden>🏪 Бизнес</button>
+      <button id="myBizBtn" hidden>📊 Мои бизнесы</button>
       <button id="eventsBtn" hidden>🎲 События</button>
       <button id="tasksListBtn" hidden>📋 Задания</button>
       <button id="addFriend" hidden>Друг</button>
@@ -166,6 +187,7 @@
     let watchId = null;
     const markers = new Map();
     const eventMarkers = new Map();
+    const bizMarkers = new Map();
     let currentRouteLayer = null;
     let currentRouteLayerRadar = null;
     let currentRouteTaskId = null;
@@ -173,6 +195,17 @@
     let lastPartnerNearby = false;
     let preselectedType = null;
     let events = [];
+    let businesses = [];
+    let pickingBiz = false;
+    let selectedBizType = null;
+
+    const BUSINESS_TYPES = {
+      kiosk: { title: "📰 Киоск", price: 500, income: 50 },
+      cafe: { title: "☕ Кофейня", price: 1500, income: 150 },
+      fastfood: { title: "🍔 Фастфуд", price: 3500, income: 350 },
+      shop: { title: "🏪 Магазин", price: 8000, income: 800 },
+      office: { title: "🏢 Офис", price: 20000, income: 2000 }
+    };
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
@@ -195,6 +228,7 @@
       complete: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 100); setTimeout(() => playTone(784, 0.1, "sine"), 200); setTimeout(() => playTone(1047, 0.3, "sine"), 300); },
       task: () => { playTone(440, 0.08, "triangle"); setTimeout(() => playTone(554, 0.08, "triangle"), 80); },
       hearts: () => { playTone(880, 0.1, "sine"); setTimeout(() => playTone(1100, 0.15, "sine"), 100); },
+      cash: () => { playTone(1200, 0.08, "sine"); setTimeout(() => playTone(1500, 0.15, "sine"), 80); },
       click: () => playTone(600, 0.05, "square", 0.08),
       partner: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 120); setTimeout(() => playTone(784, 0.15, "sine"), 240); },
       event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); }
@@ -251,10 +285,10 @@
         await refresh();
       }, "");
       bar.append(b1, b2);
-      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Новый игрок получает 0 ❤️", "muted"));
+      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Стартовый капитал: 100₽", "muted"));
     }
     function requireUser(action) { return () => state ? action() : authPanel(); }
-    function stopPick() { picking = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
+    function stopPick() { picking = false; pickingBiz = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
     $("cancelPick").onclick = stopPick;
 
     function addFriendPanel() {
@@ -273,7 +307,7 @@
         row.append(el("strong", p.name));
         if (p.accepted) {
           row.append(el("p", p.lat === null ? "Позиция скрыта" : "Последняя связь: " + stamp(p), "muted"));
-          if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts, "hearts-reward"));
+          if (p.cash !== null && p.cash !== undefined) row.append(el("p", "💵 " + p.cash + "₽", "cash-reward"));
           if (p.lat !== null) row.append(btn("Показать на карте", () => goTo(p)));
         } else if (p.sender === state.me.id) {
           row.append(el("p", "Заявка отправлена", "muted"));
@@ -400,6 +434,17 @@
       picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
 
+    function startBuyBiz() {
+      if (!selectedBizType) { notice("⚠️ Выберите тип бизнеса!"); return; }
+      const bt = BUSINESS_TYPES[selectedBizType];
+      if (state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
+      pickingBiz = true;
+      map.closePopup();
+      $("pick").hidden = false;
+      $("pick").textContent = "Нажмите на карту для размещения бизнеса (" + bt.title + ")";
+      map.getContainer().style.cursor = "crosshair";
+    }
+
     function taskPanel(lat, lng) {
       if (preselectedType === "date") {
         const c = panel("🌹 Свидание");
@@ -409,7 +454,7 @@
         c.append(infoBox);
         const title = field(c, "Описание свидания");
         title.placeholder = "Например: ужин в парке";
-        const heartsLabel = el("label", "Награда (❤️) — получат оба, x3 бонус");
+        const heartsLabel = el("label", "Награда в ❤️ (получат оба, x3 бонус)");
         const heartsSelector = el("div", undefined, "hearts-selector");
         let selectedHearts = 3;
         for (let i = 1; i <= 5; i++) {
@@ -420,10 +465,10 @@
         }
         heartsLabel.append(heartsSelector);
         c.append(heartsLabel);
-        c.append(el("p", "✨ Оба получат x3 от выбранной награды, когда будут в радиусе 100м от точки!", "muted"));
+        c.append(el("p", "✨ Оба получат x3 ❤️, когда будут в радиусе 100м от точки!", "muted"));
         c.append(btn("🌹 Разместить свидание", async () => {
           if (!title.value.trim()) throw new Error("Введите описание свидания");
-          await api("tasks", { type: "date", title: title.value, hearts: selectedHearts, assignee: state.partner.id, lat, lng });
+          await api("tasks", { type: "date", title: title.value, hearts: selectedHearts, cash: 0, assignee: state.partner.id, lat, lng });
           box.close(); preselectedType = null; sounds.task(); await refresh(); notice("🌹 Свидание создано!");
         }, "primary"));
         return;
@@ -447,16 +492,30 @@
       c.append(el("label", "Тип задания"), typeGrid);
       const title = field(c, "Описание задания");
       title.placeholder = "Например: отвезти посылку на ул. Ленина";
-      const heartsLabel = el("label", "Награда исполнителю (❤️)");
+      const cashLabel = el("label", "Награда в 💵 (рубли)");
+      const cashInput = el("input");
+      cashInput.type = "number";
+      cashInput.min = "0";
+      cashInput.value = "100";
+      cashInput.style.fontSize = "18px";
+      cashInput.style.textAlign = "center";
+      cashLabel.append(cashInput);
+      c.append(cashLabel);
+      const heartsLabel = el("label", "Бонусные ❤️ (необязательно)");
       const heartsSelector = el("div", undefined, "hearts-selector");
-      let selectedHearts = 1;
+      let selectedHearts = 0;
+      const hb0 = el("button", "0", "heart-btn selected");
+      hb0.type = "button";
+      hb0.onclick = () => { heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected")); hb0.classList.add("selected"); selectedHearts = 0; sounds.click(); };
+      heartsSelector.append(hb0);
       for (let i = 1; i <= 5; i++) {
-        const hb = el("button", "❤️".repeat(i), "heart-btn" + (i === 1 ? " selected" : ""));
+        const hb = el("button", "❤️".repeat(i), "heart-btn");
         hb.type = "button";
         hb.onclick = () => { heartsSelector.querySelectorAll(".heart-btn").forEach(b => b.classList.remove("selected")); hb.classList.add("selected"); selectedHearts = i; sounds.hearts(); };
         heartsSelector.append(hb);
       }
-      heartsLabel.append(heartsSelector); c.append(heartsLabel);
+      heartsLabel.append(heartsSelector);
+      c.append(heartsLabel);
       const label = el("label", "Исполнитель");
       const select = el("select");
       for (const p of state.links.filter(p => p.accepted)) { const option = el("option", p.name); option.value = p.id; select.append(option); }
@@ -469,16 +528,38 @@
       }
       c.append(btn("Разместить метку", async () => {
         if (!title.value.trim()) throw new Error("Введите описание задания");
-        await api("tasks", { type: selectedType, title: title.value, hearts: selectedHearts, assignee: Number(select.value), lat, lng });
+        const cashVal = Math.max(0, parseInt(cashInput.value) || 0);
+        await api("tasks", { type: selectedType, title: title.value, hearts: selectedHearts, cash: cashVal, assignee: Number(select.value), lat, lng });
         box.close(); sounds.task(); await refresh(); notice("Задание создано!");
       }, "primary"));
     }
 
+    function bizPanel(lat, lng) {
+      if (!selectedBizType) { notice("Тип бизнеса не выбран"); return; }
+      const bt = BUSINESS_TYPES[selectedBizType];
+      const c = panel("Покупка бизнеса");
+      c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
+      const infoBox = el("div", bt.title);
+      infoBox.className = "biz-card";
+      infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + bt.price + '₽</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
+      c.append(infoBox);
+      c.append(btn("🏪 Купить бизнес", async () => {
+        if (state.me.cash < bt.price) throw new Error("Недостаточно денег");
+        await api("businesses/" + 0 + "/buy", { type: selectedBizType, lat, lng });
+        box.close(); pickingBiz = false; sounds.cash(); await refresh(); notice("🏪 Бизнес куплен! " + bt.title);
+      }, "cash-btn"));
+    }
+
     map.on("click", e => {
-      if (!picking) return;
+      if (!picking && !pickingBiz) return;
       const pos = e.latlng.wrap();
       if (Math.abs(pos.lat) > 85.0511) return notice("Выберите точку ближе к центру карты.");
-      stopPick(); taskPanel(pos.lat, pos.lng);
+      stopPick();
+      if (pickingBiz) {
+        bizPanel(pos.lat, pos.lng);
+      } else {
+        taskPanel(pos.lat, pos.lng);
+      }
     });
 
     function removeRoute() {
@@ -521,14 +602,17 @@
           const p = item.data;
           const isPartner = item.kind === "partner";
           row.append(el("strong", p.name + (p.id === state.me.id ? " (Вы)" : isPartner ? " (Партнёр 💖)" : " (Друг)")), el("p", "Обновлено: " + stamp(p), "muted"));
-          if (p.hearts !== null && p.hearts !== undefined) row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
+          if (p.cash !== null && p.cash !== undefined) row.append(el("p", "💵 " + p.cash + "₽", "cash-reward"));
+          if (p.hearts !== null && p.hearts !== undefined && isPartner) row.append(el("p", "❤️ " + p.hearts + " сердечек", "hearts-reward"));
         } else if (item.kind === "event") {
           const e = item.data;
           const timeLeft = Math.max(0, e.expires_at - Math.floor(Date.now() / 1000));
           const minutes = Math.floor(timeLeft / 60);
           const seconds = timeLeft % 60;
           const timeStr = minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
-          row.append(el("strong", e.title), el("p", e.description, "muted"), el("p", "Награда: " + "❤️".repeat(e.hearts) + " (" + e.hearts + ")", "hearts-reward"));
+          row.append(el("strong", e.title), el("p", e.description, "muted"));
+          if (e.cash > 0) row.append(el("p", "Награда: 💵 " + e.cash + "₽", "cash-reward"));
+          if (e.hearts > 0) row.append(el("p", "Бонус: ❤️ " + e.hearts, "hearts-reward"));
           const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
           row.append(timerEl);
           if (e.claimed_by === state.me.id) {
@@ -539,16 +623,45 @@
               sounds.complete();
               box.close();
               await refresh();
-              notice("🎉 +" + result.hearts_earned + " ❤️ получено!");
+              let msg = "🎉 Получено!";
+              if (result.cash_earned > 0) msg += " 💵+" + result.cash_earned + "₽";
+              if (result.hearts_earned > 0) msg += " ❤️+" + result.hearts_earned;
+              notice(msg);
             }, "primary"));
           } else {
             row.append(el("p", "Уже забрано другим игроком", "muted"));
+          }
+        } else if (item.kind === "business") {
+          const b = item.data;
+          const bt = BUSINESS_TYPES[b.type] || {};
+          row.append(el("strong", bt.title || b.title));
+          row.append(el("p", "Владелец: " + (b.owner_name || "неизвестно"), "muted"));
+          row.append(el("p", "📈 Доход: " + b.income + "₽ / 10 мин", "cash-reward"));
+          if (b.is_owner) {
+            if (b.pending_income > 0) {
+              const pendingEl = el("p", "💰 Накоплено: " + b.pending_income + "₽", "cash-reward");
+              pendingEl.style.fontSize = "16px";
+              row.append(pendingEl);
+              row.append(btn("💵 Собрать доход", async () => {
+                const result = await api("businesses/" + b.id + "/collect", {});
+                sounds.cash();
+                box.close();
+                await refresh();
+                notice("💵 +" + result.income + "₽ собрано!");
+              }, "cash-btn"));
+            } else {
+              row.append(el("p", "⏳ Доход ещё не накопился", "muted"));
+            }
+          } else {
+            row.append(el("p", "Чужой бизнес", "muted"));
           }
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча", date: "🌹 Свидание" };
           const statusText = { pending: "⏳ Ожидает принятия", accepted: "✅ Принято · в выполнении", done: "✓ Выполнено · ждёт проверки" };
-          row.append(el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title), el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name, "muted"), el("p", "Исполнитель: " + t.assignee_name, "muted"), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"));
+          row.append(el("strong", (typeIcons[t.type] || "Задание") + ": " + t.title), el("p", statusText[t.status] || t.status, t.status === "accepted" ? "" : "muted"), el("p", "Автор: " + t.owner_name, "muted"), el("p", "Исполнитель: " + t.assignee_name, "muted"));
+          if (t.cash > 0) row.append(el("p", "Награда: 💵 " + t.cash + "₽", "cash-reward"));
+          if (t.hearts > 0) row.append(el("p", "Бонус: ❤️ " + t.hearts, "hearts-reward"));
           if (t.type === "date") {
             const isParticipant = (t.assignee === state.me.id || t.owner === state.me.id);
             if (t.status === "pending" && t.assignee === state.me.id) {
@@ -600,7 +713,7 @@
           }
           if (t.status === "done" && t.owner === state.me.id) {
             row.append(btn("Подтвердить и убрать", async () => {
-              if (!confirm("Подтвердить выполнение? Сердечки будут начислены исполнителю.")) return;
+              if (!confirm("Подтвердить выполнение? Награда будет начислена исполнителю.")) return;
               await api("tasks/" + t.id + "/remove", {});
               sounds.complete(); await refresh();
             }));
@@ -671,8 +784,15 @@
       $("friendsBtn").textContent = "Друзья" + (incoming ? " (" + incoming + ")" : "");
       $("account").textContent = state.me ? "Профиль" : "Войти";
       $("who").textContent = state.me ? state.me.name : "Гость";
-      if (state.me) { $("hearts-display").hidden = false; $("hearts-display").textContent = "❤️ " + state.me.hearts; }
-      else { $("hearts-display").hidden = true; }
+      if (state.me) {
+        $("cash-display").hidden = false;
+        $("cash-display").textContent = "💵 " + state.me.cash + "₽";
+        $("hearts-display").hidden = false;
+        $("hearts-display").textContent = "❤️ " + state.me.hearts;
+      } else {
+        $("cash-display").hidden = true;
+        $("hearts-display").hidden = true;
+      }
       if (state.partner) { $("partner-display").hidden = false; $("partner-display").textContent = "💖 " + state.partner.name; }
       else { $("partner-display").hidden = true; }
       if (state.partner_nearby) {
@@ -683,6 +803,8 @@
       } else { $("bonus-display").hidden = true; lastPartnerNearby = false; }
       $("newTask").hidden = !state.me;
       $("dateTask").hidden = !state.me || !state.partner;
+      $("buyBizBtn").hidden = !state.me;
+      $("myBizBtn").hidden = !state.me;
       $("eventsBtn").hidden = !state.me;
       $("tasksListBtn").hidden = !state.me;
       $("addFriend").hidden = !state.me;
@@ -715,6 +837,27 @@
       }
     }
 
+    function drawBusinesses() {
+      for (const [id, marker] of bizMarkers) {
+        const biz = businesses.find(b => b.id === id);
+        if (!biz) {
+          map.removeLayer(marker);
+          bizMarkers.delete(id);
+        }
+      }
+      for (const biz of businesses) {
+        if (bizMarkers.has(biz.id)) continue;
+        const cls = "biz-" + biz.type;
+        const glyphs = { kiosk: "📰", cafe: "☕", fastfood: "🍔", shop: "🏪", office: "🏢" };
+        const glyph = glyphs[biz.type] || "🏪";
+        const marker = L.marker([biz.lat, biz.lng], {
+          icon: L.divIcon({ className: "marker " + cls, html: '<div class="marker-inner">' + glyph + '</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: biz.title, alt: biz.title, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "business", data: biz }]));
+        bizMarkers.set(biz.id, marker);
+      }
+    }
+
     function tasksListPanel() {
       const c = panel("📋 Все задания");
       if (!state.tasks.length) { c.append(el("p", "Заданий пока нет.", "muted")); return; }
@@ -723,7 +866,7 @@
         return tasks.slice().sort((a, b) => {
           const statusDiff = (statusOrder[a.status] || 9) - (statusOrder[b.status] || 9);
           if (statusDiff !== 0) return statusDiff;
-          return b.hearts - a.hearts;
+          return (b.cash + b.hearts * 100) - (a.cash + a.hearts * 100);
         });
       }
       const myTasks = sortTasks(state.tasks.filter(t => t.assignee === state.me.id));
@@ -746,7 +889,12 @@
           c.append(subHeader);
           for (const t of statusTasks) {
             const row = el("div", undefined, "row");
-            row.append(el("strong", (typeIcons[t.type] || "📍") + " " + t.title), el("p", "Награда: " + "❤️".repeat(t.hearts) + " (" + t.hearts + ")", "hearts-reward"), el("p", "Автор: " + t.owner_name + " · Исполнитель: " + t.assignee_name, "muted"));
+            let rewardText = "";
+            if (t.cash > 0) rewardText += "💵 " + t.cash + "₽";
+            if (t.hearts > 0) rewardText += (rewardText ? " + " : "") + "❤️".repeat(t.hearts);
+            row.append(el("strong", (typeIcons[t.type] || "📍") + " " + t.title));
+            if (rewardText) row.append(el("p", "Награда: " + rewardText, t.type === "date" ? "hearts-reward" : "cash-reward"));
+            row.append(el("p", "Автор: " + t.owner_name + " · Исполнитель: " + t.assignee_name, "muted"));
             const btnBar = el("div", undefined, "bar");
             if (t.type === "date") {
               const isParticipant = (t.assignee === state.me.id || t.owner === state.me.id);
@@ -799,7 +947,9 @@
         const minutes = Math.floor(timeLeft / 60);
         const seconds = timeLeft % 60;
         const timeStr = minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
-        row.append(el("strong", e.title), el("p", e.description, "muted"), el("p", "Награда: " + "❤️".repeat(e.hearts) + " (" + e.hearts + ")", "hearts-reward"));
+        row.append(el("strong", e.title), el("p", e.description, "muted"));
+        if (e.cash > 0) row.append(el("p", "💵 " + e.cash + "₽", "cash-reward"));
+        if (e.hearts > 0) row.append(el("p", "❤️ " + e.hearts, "hearts-reward"));
         const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
         row.append(timerEl);
         if (e.claimed_by === state.me.id) {
@@ -810,13 +960,95 @@
             sounds.complete();
             box.close();
             await refresh();
-            notice("🎉 +" + result.hearts_earned + " ❤️ получено!");
+            let msg = "🎉 Получено!";
+            if (result.cash_earned > 0) msg += " 💵+" + result.cash_earned + "₽";
+            if (result.hearts_earned > 0) msg += " ❤️+" + result.hearts_earned;
+            notice(msg);
           }, "primary"));
         } else {
           row.append(el("p", "Уже забрано", "muted"));
         }
         row.append(btn("🗺️ На карте", () => { box.close(); map.setView([e.lat, e.lng], 16); const m = eventMarkers.get(e.id); if (m) m.openPopup(); }));
         c.append(row);
+      }
+    }
+
+    function buyBizPanel() {
+      const c = panel("🏪 Купить бизнес");
+      c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
+      const bizGrid = el("div", undefined, "biz-grid");
+      selectedBizType = null;
+      for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
+        const opt = el("div", undefined, "biz-option");
+        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">' + bt.price + '₽ · ' + bt.income + '₽/10мин</span>';
+        opt.onclick = () => {
+          bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
+          opt.classList.add("selected");
+          selectedBizType = key;
+          sounds.click();
+        };
+        bizGrid.append(opt);
+      }
+      c.append(bizGrid);
+      c.append(btn("📍 Выбрать место на карте", () => {
+        if (!selectedBizType) { notice("⚠️ Сначала выберите тип бизнеса!"); return; }
+        const bt = BUSINESS_TYPES[selectedBizType];
+        if (state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
+        box.close();
+        pickingBiz = true;
+        $("pick").hidden = false;
+        $("pick").textContent = "Нажмите на карту для размещения: " + bt.title;
+        map.getContainer().style.cursor = "crosshair";
+      }, "cash-btn"));
+    }
+
+    function myBizPanel() {
+      const c = panel("📊 Мои бизнесы");
+      const myBiz = businesses.filter(b => b.owner_id === state.me.id);
+      if (!myBiz.length) {
+        c.append(el("p", "У вас пока нет бизнесов. Купите первый!", "muted"));
+        c.append(btn("🏪 Купить бизнес", () => { box.close(); buyBizPanel(); }, "cash-btn"));
+        return;
+      }
+      let totalPending = 0;
+      for (const b of myBiz) {
+        const bt = BUSINESS_TYPES[b.type] || {};
+        const row = el("div", undefined, "row");
+        row.append(el("strong", bt.title || b.title));
+        row.append(el("p", "📈 Доход: " + b.income + "₽ / 10 мин", "cash-reward"));
+        if (b.pending_income > 0) {
+          totalPending += b.pending_income;
+          const pendingEl = el("p", "💰 Накоплено: " + b.pending_income + "₽", "cash-reward");
+          pendingEl.style.fontSize = "16px";
+          row.append(pendingEl);
+          row.append(btn("💵 Собрать", async () => {
+            const result = await api("businesses/" + b.id + "/collect", {});
+            sounds.cash();
+            box.close();
+            await refresh();
+            notice("💵 +" + result.income + "₽ собрано!");
+          }, "cash-btn"));
+        } else {
+          row.append(el("p", "⏳ Доход ещё не накопился", "muted"));
+        }
+        row.append(btn("🗺️ На карте", () => { box.close(); map.setView([b.lat, b.lng], 16); const m = bizMarkers.get(b.id); if (m) m.openPopup(); }));
+        c.append(row);
+      }
+      if (totalPending > 0) {
+        const totalEl = el("p", "💰 Всего к сбору: " + totalPending + "₽");
+        totalEl.style.cssText = "color: var(--neon-cash); font-size: 18px; font-weight: 700; text-align: center; margin: 16px 0;";
+        c.append(totalEl);
+        c.append(btn("💵 Собрать всё", async () => {
+          for (const b of myBiz) {
+            if (b.pending_income > 0) {
+              try { await api("businesses/" + b.id + "/collect", {}); } catch(e) {}
+            }
+          }
+          sounds.cash();
+          box.close();
+          await refresh();
+          notice("💵 Все доходы собраны!");
+        }, "cash-btn"));
       }
     }
 
@@ -827,9 +1059,11 @@
         if (version !== refreshVersion) return;
         state = result;
         if (!state.me) {
-          $("who").textContent = "Гость"; $("hearts-display").hidden = true;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true; $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
+          $("newTask").hidden = true; $("dateTask").hidden = true;
+          $("buyBizBtn").hidden = true; $("myBizBtn").hidden = true;
+          $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
           $("addFriend").hidden = true; $("friendsBtn").hidden = true;
           $("account").textContent = "Войти"; return;
         }
@@ -840,13 +1074,18 @@
         const eventsResult = await apiGet("events");
         events = eventsResult.events;
         drawEvents();
+        const bizResult = await apiGet("businesses");
+        businesses = bizResult.businesses;
+        drawBusinesses();
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
           state = null; mapCenteredOnUser = false; lastPartnerNearby = false;
-          $("who").textContent = "Гость"; $("hearts-display").hidden = true;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
-          $("newTask").hidden = true; $("dateTask").hidden = true; $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
+          $("newTask").hidden = true; $("dateTask").hidden = true;
+          $("buyBizBtn").hidden = true; $("myBizBtn").hidden = true;
+          $("eventsBtn").hidden = true; $("tasksListBtn").hidden = true;
           $("addFriend").hidden = true; $("friendsBtn").hidden = true;
           $("account").textContent = "Войти"; authPanel();
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
@@ -858,6 +1097,8 @@
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
     $("dateTask").onclick = requireUser(startDateTask);
+    $("buyBizBtn").onclick = requireUser(buyBizPanel);
+    $("myBizBtn").onclick = requireUser(myBizPanel);
     $("eventsBtn").onclick = requireUser(eventsPanel);
     $("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();

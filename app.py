@@ -68,6 +68,15 @@ def distance_meters(lat1, lng1, lat2, lng2):
     return 6371000 * c
 
 
+BUSINESS_TYPES = {
+    "kiosk": {"title": "📰 Киоск", "price": 500, "income": 50, "interval": 600},
+    "cafe": {"title": "☕ Кофейня", "price": 1500, "income": 150, "interval": 600},
+    "fastfood": {"title": "🍔 Фастфуд", "price": 3500, "income": 350, "interval": 600},
+    "shop": {"title": "🏪 Магазин", "price": 8000, "income": 800, "interval": 600},
+    "office": {"title": "🏢 Офис", "price": 20000, "income": 2000, "interval": 600},
+}
+
+
 def init_db():
     conn = db()
     if USE_POSTGRES:
@@ -77,6 +86,7 @@ def init_db():
                 id SERIAL PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER,
                 hearts INTEGER NOT NULL DEFAULT 0,
+                cash INTEGER NOT NULL DEFAULT 100,
                 partner_code TEXT UNIQUE,
                 partner_id INTEGER REFERENCES users(id)
             )
@@ -96,6 +106,7 @@ def init_db():
                 assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach',
                 title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1,
                 reward TEXT NOT NULL DEFAULT '',
+                cash INTEGER NOT NULL DEFAULT 0,
                 lat REAL NOT NULL, lng REAL NOT NULL,
                 status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0
             )
@@ -104,19 +115,35 @@ def init_db():
         cur.execute("""
             CREATE TABLE IF NOT EXISTS random_events (
                 id SERIAL PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL,
-                description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1,
+                description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 0,
+                cash INTEGER NOT NULL DEFAULT 0,
                 lat REAL NOT NULL, lng REAL NOT NULL,
                 expires_at INTEGER NOT NULL, claimed_by INTEGER
             )
         """)
         conn.commit()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS businesses (
+                id SERIAL PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id),
+                type TEXT NOT NULL, title TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                price INTEGER NOT NULL, income INTEGER NOT NULL,
+                lat REAL NOT NULL, lng REAL NOT NULL,
+                purchased_at INTEGER NOT NULL,
+                last_collect INTEGER NOT NULL
+            )
+        """)
+        conn.commit()
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN cash INTEGER NOT NULL DEFAULT 100",
             "ALTER TABLE users ADD COLUMN partner_code TEXT UNIQUE",
             "ALTER TABLE users ADD COLUMN partner_id INTEGER REFERENCES users(id)",
             "ALTER TABLE tasks ADD COLUMN hearts INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE tasks ADD COLUMN cash INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE tasks ADD COLUMN reward TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'",
+            "ALTER TABLE random_events ADD COLUMN cash INTEGER NOT NULL DEFAULT 0",
         ]
         for col_sql in migrations:
             try:
@@ -127,10 +154,11 @@ def init_db():
         cur.close()
     else:
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 100, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
-            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
-            CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 1, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
+            CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, cash INTEGER NOT NULL DEFAULT 0, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 0, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
+            CREATE TABLE IF NOT EXISTS businesses (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL, income INTEGER NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, purchased_at INTEGER NOT NULL, last_collect INTEGER NOT NULL);
         """)
 
 
@@ -192,11 +220,11 @@ def pair(x, y):
 
 def generate_random_event(center_lat, center_lng, radius_km=2):
     event_types = [
-        {"type": "find", "title": "🎁 Находка", "description": "Ты нашёл кошелёк!", "hearts": (1, 2), "time": 600},
-        {"type": "bonus", "title": "⭐ Удача", "description": "Удача улыбнулась!", "hearts": (2, 3), "time": 300},
-        {"type": "quest", "title": "🎯 Мини-квест", "description": "Дойди за 3 минуты!", "hearts": (3, 4), "time": 180},
-        {"type": "rare", "title": "💎 Редкое", "description": "Большая награда!", "hearts": (4, 5), "time": 900},
-        {"type": "mystery", "title": "👻 Мистика", "description": "Странное место...", "hearts": (2, 3), "time": 480},
+        {"type": "find", "title": "🎁 Находка", "description": "Ты нашёл кошелёк!", "cash": (100, 300), "hearts": (1, 2), "time": 600},
+        {"type": "bonus", "title": "⭐ Удача", "description": "Удача улыбнулась!", "cash": (200, 500), "hearts": (2, 3), "time": 300},
+        {"type": "quest", "title": "🎯 Мини-квест", "description": "Дойди за 3 минуты!", "cash": (300, 800), "hearts": (3, 4), "time": 180},
+        {"type": "rare", "title": "💎 Редкое", "description": "Большая награда!", "cash": (1000, 3000), "hearts": (4, 5), "time": 900},
+        {"type": "mystery", "title": "👻 Мистика", "description": "Странное место...", "cash": (200, 600), "hearts": (2, 3), "time": 480},
     ]
     event = random.choice(event_types)
     angle = random.uniform(0, 2 * 3.14159)
@@ -205,11 +233,13 @@ def generate_random_event(center_lat, center_lng, radius_km=2):
     lng_offset = (distance / (111 * cos(radians(center_lat)))) * sin(angle)
     event_lat = center_lat + lat_offset
     event_lng = center_lng + lng_offset
+    cash = random.randint(event["cash"][0], event["cash"][1])
     hearts = random.randint(event["hearts"][0], event["hearts"][1])
     return {
         "type": event["type"],
         "title": event["title"],
         "description": event["description"],
+        "cash": cash,
         "hearts": hearts,
         "lat": event_lat,
         "lng": event_lng,
@@ -234,7 +264,7 @@ def register():
         if USE_POSTGRES:
             cur = conn.cursor()
             cur.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,partner_code) VALUES(%s,%s,%s,0,%s) RETURNING id",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,partner_code) VALUES(%s,%s,%s,0,100,%s) RETURNING id",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             row = cur.fetchone()
@@ -243,7 +273,7 @@ def register():
             cur.close()
         else:
             cur = conn.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,partner_code) VALUES(?,?,?,0,?)",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,partner_code) VALUES(?,?,?,0,100,?)",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             uid = cur.lastrowid
@@ -289,7 +319,7 @@ def state():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT id,name,lat,lng,located_at,hearts,partner_code,partner_id FROM users WHERE id=%s", (uid,))
+        cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash,partner_code,partner_id FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
         if me is None:
             cur.close()
@@ -300,7 +330,8 @@ def state():
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
                    CASE WHEN f.accepted = 1 THEN u.lng END AS lng,
                    CASE WHEN f.accepted = 1 THEN u.located_at END AS located_at,
-                   CASE WHEN f.accepted = 1 THEN u.hearts END AS hearts
+                   CASE WHEN f.accepted = 1 THEN u.hearts END AS hearts,
+                   CASE WHEN f.accepted = 1 THEN u.cash END AS cash
             FROM friendships f
             JOIN users u ON u.id=CASE WHEN f.a=%s THEN f.b ELSE f.a END
             WHERE f.a=%s OR f.b=%s
@@ -319,22 +350,16 @@ def state():
         partner_info = None
         partner_nearby = False
         if me["partner_id"]:
-            cur.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=%s", (me["partner_id"],))
+            cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash FROM users WHERE id=%s", (me["partner_id"],))
             partner = cur.fetchone()
             if partner:
-                partner_info = {
-                    "id": partner["id"],
-                    "name": partner["name"],
-                    "lat": partner["lat"],
-                    "lng": partner["lng"],
-                    "located_at": partner["located_at"],
-                }
+                partner_info = dict(partner)
                 if me["lat"] and me["lng"] and partner["lat"] and partner["lng"]:
                     dist = distance_meters(me["lat"], me["lng"], partner["lat"], partner["lng"])
                     partner_nearby = dist <= 100
         cur.close()
     else:
-        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
+        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
         if me is None:
             session.clear()
             abort(401, "Пользователь не найден. Войдите заново.")
@@ -343,7 +368,8 @@ def state():
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
                    CASE WHEN f.accepted = 1 THEN u.lng END AS lng,
                    CASE WHEN f.accepted = 1 THEN u.located_at END AS located_at,
-                   CASE WHEN f.accepted = 1 THEN u.hearts END AS hearts
+                   CASE WHEN f.accepted = 1 THEN u.hearts END AS hearts,
+                   CASE WHEN f.accepted = 1 THEN u.cash END AS cash
             FROM friendships f
             JOIN users u ON u.id=CASE WHEN f.a=? THEN f.b ELSE f.a END
             WHERE f.a=? OR f.b=?
@@ -360,7 +386,7 @@ def state():
         partner_info = None
         partner_nearby = False
         if me["partner_id"]:
-            partner = conn.execute("SELECT id,name,lat,lng,located_at FROM users WHERE id=?", (me["partner_id"],)).fetchone()
+            partner = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash FROM users WHERE id=?", (me["partner_id"],)).fetchone()
             if partner:
                 partner_info = dict(partner)
                 if me["lat"] and me["lng"] and partner["lat"] and partner["lng"]:
@@ -545,8 +571,11 @@ def create_task():
     hearts = request.json.get("hearts")
     if type(hearts) is not int or not 1 <= hearts <= 5:
         abort(400, "Выберите от 1 до 5 сердечек.")
+    cash = request.json.get("cash", 0)
+    if type(cash) is not int or cash < 0:
+        cash = 0
     lat, lng = coordinates()
-    reward_str = "❤️" * hearts
+    reward_str = "❤️" * hearts + (" + " + str(cash) + "₽" if cash > 0 else "")
     conn = db()
     if task_type == "date":
         if USE_POSTGRES:
@@ -560,9 +589,9 @@ def create_task():
                 cur.close()
                 abort(403, "Исполнителем свидания может быть только ваш партнёр.")
             cur.execute("""
-                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
-            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+                INSERT INTO tasks(owner,assignee,type,title,hearts,cash,reward,lat,lng,status)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+            """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
             cur.close()
         else:
@@ -572,9 +601,9 @@ def create_task():
             if me["partner_id"] != assignee:
                 abort(403, "Исполнителем свидания может быть только ваш партнёр.")
             conn.execute("""
-                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-                VALUES(?,?,?,?,?,?,?,?,'pending')
-            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+                INSERT INTO tasks(owner,assignee,type,title,hearts,cash,reward,lat,lng,status)
+                VALUES(?,?,?,?,?,?,?,?,?,'pending')
+            """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
     else:
         if USE_POSTGRES:
@@ -587,9 +616,9 @@ def create_task():
                 cur.close()
                 abort(403, "Только для друзей.")
             cur.execute("""
-                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'pending')
-            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+                INSERT INTO tasks(owner,assignee,type,title,hearts,cash,reward,lat,lng,status)
+                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending')
+            """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
             cur.close()
         else:
@@ -599,9 +628,9 @@ def create_task():
             if not friend:
                 abort(403, "Только для друзей.")
             conn.execute("""
-                INSERT INTO tasks(owner,assignee,type,title,hearts,reward,lat,lng,status)
-                VALUES(?,?,?,?,?,?,?,?,'pending')
-            """, (uid, assignee, task_type, title, hearts, reward_str, lat, lng))
+                INSERT INTO tasks(owner,assignee,type,title,hearts,cash,reward,lat,lng,status)
+                VALUES(?,?,?,?,?,?,?,?,?,'pending')
+            """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
     return jsonify(ok=True)
 
@@ -691,29 +720,37 @@ def remove_task(task_id):
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT hearts, assignee FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
+        cur.execute("SELECT hearts, cash, assignee FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
         task = cur.fetchone()
         if not task:
             cur.close()
             abort(403, "Недоступно.")
         hearts = task["hearts"]
+        cash = task["cash"]
         assignee_id = task["assignee"]
         cur.execute("DELETE FROM tasks WHERE id=%s AND owner=%s AND done=1", (task_id, session["uid"]))
         count = cur.rowcount
-        if count and hearts > 0:
-            cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, assignee_id))
+        if count:
+            if hearts > 0:
+                cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, assignee_id))
+            if cash > 0:
+                cur.execute("UPDATE users SET cash=cash+%s WHERE id=%s", (cash, assignee_id))
         conn.commit()
         cur.close()
     else:
-        task = conn.execute("SELECT hearts, assignee FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"])).fetchone()
+        task = conn.execute("SELECT hearts, cash, assignee FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"])).fetchone()
         if not task:
             abort(403, "Недоступно.")
         hearts = task["hearts"]
+        cash = task["cash"]
         assignee_id = task["assignee"]
         cur = conn.execute("DELETE FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"]))
         count = cur.rowcount
-        if count and hearts > 0:
-            conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, assignee_id))
+        if count:
+            if hearts > 0:
+                conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, assignee_id))
+            if cash > 0:
+                conn.execute("UPDATE users SET cash=cash+? WHERE id=?", (cash, assignee_id))
         conn.commit()
     if not count:
         abort(403, "Недоступно.")
@@ -842,12 +879,16 @@ def claim_event(event_id):
             cur.close()
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 5550:
+        if dist > 50:
             cur.close()
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        cash = event["cash"]
         hearts = event["hearts"]
         cur.execute("UPDATE random_events SET claimed_by = %s WHERE id = %s", (uid, event_id))
-        cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
+        if cash > 0:
+            cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (cash, uid))
+        if hearts > 0:
+            cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
         conn.commit()
         cur.close()
     else:
@@ -862,13 +903,17 @@ def claim_event(event_id):
         if not me or not me["lat"] or not me["lng"]:
             abort(400, "Нужно опубликовать позицию")
         dist = distance_meters(me["lat"], me["lng"], event["lat"], event["lng"])
-        if dist > 5550:
+        if dist > 50:
             abort(400, "Вы слишком далеко (" + str(int(dist)) + "м). Нужно < 50м")
+        cash = event["cash"]
         hearts = event["hearts"]
         conn.execute("UPDATE random_events SET claimed_by = ? WHERE id = ?", (uid, event_id))
-        conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, uid))
+        if cash > 0:
+            conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (cash, uid))
+        if hearts > 0:
+            conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, uid))
         conn.commit()
-    return jsonify(ok=True, hearts_earned=hearts)
+    return jsonify(ok=True, cash_earned=cash, hearts_earned=hearts)
 
 
 @app.post("/api/events/generate")
@@ -885,9 +930,9 @@ def generate_event():
             abort(400, "Нужно опубликовать позицию")
         event = generate_random_event(me["lat"], me["lng"], radius_km=2)
         cur.execute("""
-            INSERT INTO random_events(type, title, description, hearts, lat, lng, expires_at)
-            VALUES(%s, %s, %s, %s, %s, %s, %s) RETURNING id
-        """, (event["type"], event["title"], event["description"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
+            INSERT INTO random_events(type, title, description, cash, hearts, lat, lng, expires_at)
+            VALUES(%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+        """, (event["type"], event["title"], event["description"], event["cash"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
         new_id = cur.fetchone()["id"]
         conn.commit()
         cur.close()
@@ -897,12 +942,150 @@ def generate_event():
             abort(400, "Нужно опубликовать позицию")
         event = generate_random_event(me["lat"], me["lng"], radius_km=2)
         cur = conn.execute("""
-            INSERT INTO random_events(type, title, description, hearts, lat, lng, expires_at)
-            VALUES(?, ?, ?, ?, ?, ?, ?)
-        """, (event["type"], event["title"], event["description"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
+            INSERT INTO random_events(type, title, description, cash, hearts, lat, lng, expires_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?)
+        """, (event["type"], event["title"], event["description"], event["cash"], event["hearts"], event["lat"], event["lng"], event["expires_at"]))
         new_id = cur.lastrowid
         conn.commit()
     return jsonify(ok=True, event_id=new_id)
+
+
+@app.get("/api/businesses")
+@auth
+def get_businesses():
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT b.*, u.name AS owner_name FROM businesses b JOIN users u ON u.id = b.owner_id ORDER BY b.id DESC")
+        businesses = cur.fetchall()
+        cur.close()
+    else:
+        businesses = conn.execute("SELECT b.*, u.name AS owner_name FROM businesses b JOIN users u ON u.id = b.owner_id ORDER BY b.id DESC").fetchall()
+    result = []
+    for b in businesses:
+        row = dict(b)
+        bt = BUSINESS_TYPES.get(b["type"], {})
+        interval = bt.get("interval", 600)
+        now = int(time.time())
+        elapsed = now - b["last_collect"]
+        periods = max(0, elapsed // interval)
+        pending = periods * b["income"]
+        row["pending_income"] = pending
+        row["is_owner"] = (b["owner_id"] == uid)
+        result.append(row)
+    return jsonify(businesses=result)
+
+
+@app.get("/api/businesses/my")
+@auth
+def get_my_businesses():
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM businesses WHERE owner_id = %s ORDER BY id DESC", (uid,))
+        businesses = cur.fetchall()
+        cur.close()
+    else:
+        businesses = conn.execute("SELECT * FROM businesses WHERE owner_id = ? ORDER BY id DESC", (uid,)).fetchall()
+    result = []
+    for b in businesses:
+        row = dict(b)
+        bt = BUSINESS_TYPES.get(b["type"], {})
+        interval = bt.get("interval", 600)
+        now = int(time.time())
+        elapsed = now - b["last_collect"]
+        periods = max(0, elapsed // interval)
+        pending = periods * b["income"]
+        row["pending_income"] = pending
+        result.append(row)
+    return jsonify(businesses=result)
+
+
+@app.post("/api/businesses/<int:business_id>/buy")
+@auth
+def buy_business(business_id):
+    uid = session["uid"]
+    btype = request.json.get("type")
+    if btype not in BUSINESS_TYPES:
+        abort(400, "Неверный тип бизнеса")
+    bt = BUSINESS_TYPES[btype]
+    lat = request.json.get("lat")
+    lng = request.json.get("lng")
+    if type(lat) not in (float, int) or type(lng) not in (float, int):
+        abort(400, "Некорректные координаты")
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT cash FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me or me["cash"] < bt["price"]:
+            cur.close()
+            abort(400, "Недостаточно денег. Нужно " + str(bt["price"]) + "₽")
+        cur.execute("""
+            INSERT INTO businesses(owner_id, type, title, description, price, income, lat, lng, purchased_at, last_collect)
+            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+        """, (uid, btype, bt["title"], bt["title"], bt["price"], bt["income"], lat, lng, int(time.time()), int(time.time())))
+        new_id = cur.fetchone()["id"]
+        cur.execute("UPDATE users SET cash = cash - %s WHERE id = %s", (bt["price"], uid))
+        conn.commit()
+        cur.close()
+    else:
+        me = conn.execute("SELECT cash FROM users WHERE id = ?", (uid,)).fetchone()
+        if not me or me["cash"] < bt["price"]:
+            abort(400, "Недостаточно денег. Нужно " + str(bt["price"]) + "₽")
+        cur = conn.execute("""
+            INSERT INTO businesses(owner_id, type, title, description, price, income, lat, lng, purchased_at, last_collect)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (uid, btype, bt["title"], bt["title"], bt["price"], bt["income"], lat, lng, int(time.time()), int(time.time())))
+        new_id = cur.lastrowid
+        conn.execute("UPDATE users SET cash = cash - ? WHERE id = ?", (bt["price"], uid))
+        conn.commit()
+    return jsonify(ok=True, business_id=new_id)
+
+
+@app.post("/api/businesses/<int:business_id>/collect")
+@auth
+def collect_business(business_id):
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM businesses WHERE id = %s AND owner_id = %s", (business_id, uid))
+        b = cur.fetchone()
+        if not b:
+            cur.close()
+            abort(404, "Бизнес не найден")
+        bt = BUSINESS_TYPES.get(b["type"], {})
+        interval = bt.get("interval", 600)
+        now = int(time.time())
+        elapsed = now - b["last_collect"]
+        periods = max(0, elapsed // interval)
+        if periods == 0:
+            cur.close()
+            abort(400, "Доход ещё не накопился")
+        income = periods * b["income"]
+        cur.execute("UPDATE businesses SET last_collect = %s WHERE id = %s", (now, business_id))
+        cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (income, uid))
+        conn.commit()
+        cur.close()
+    else:
+        b = conn.execute("SELECT * FROM businesses WHERE id = ? AND owner_id = ?", (business_id, uid)).fetchone()
+        if not b:
+            abort(404, "Бизнес не найден")
+        bt = BUSINESS_TYPES.get(b["type"], {})
+        interval = bt.get("interval", 600)
+        now = int(time.time())
+        elapsed = now - b["last_collect"]
+        periods = max(0, elapsed // interval)
+        if periods == 0:
+            abort(400, "Доход ещё не накопился")
+        income = periods * b["income"]
+        conn.execute("UPDATE businesses SET last_collect = ? WHERE id = ?", (now, business_id))
+        conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (income, uid))
+        conn.commit()
+    return jsonify(ok=True, income=income)
 
 
 if __name__ == "__main__":
