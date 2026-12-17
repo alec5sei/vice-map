@@ -826,6 +826,8 @@ def get_events():
 
 @app.post("/api/events/<int:event_id>/claim")
 @auth
+@app.post("/api/events/<int:event_id>/claim")
+@auth
 def claim_event(event_id):
     uid = session["uid"]
     conn = db()
@@ -843,7 +845,8 @@ def claim_event(event_id):
         if event["claimed_by"] and event["claimed_by"] != uid:
             cur.close()
             abort(400, "Событие уже забрано")
-        me = conn.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,)).fetchone()
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
         if not me or not me["lat"] or not me["lng"]:
             cur.close()
             abort(400, "Нужно опубликовать позицию")
