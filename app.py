@@ -552,6 +552,7 @@ def register():
             )
             row = cur.fetchone()
             uid = row["id"]
+            # Создаём запись только для первой главы
             cur.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(%s, 'chapter_1', 'available', %s)", (uid, int(time.time())))
             conn.commit()
             cur.close()
@@ -561,6 +562,7 @@ def register():
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             uid = cur.lastrowid
+            # Создаём запись только для первой главы
             conn.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(?, 'chapter_1', 'available', ?)", (uid, int(time.time())))
             conn.commit()
     except Exception as e:
