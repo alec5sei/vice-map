@@ -65,6 +65,7 @@
     .marker.reach .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 15px var(--neon-yellow); }
     .marker.talk .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 15px var(--neon-purple); }
     .marker.date .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 20px var(--neon-pink), 0 0 40px var(--neon-pink); }
+    .marker.coop .marker-inner { background: var(--neon-purple); color: #fff; box-shadow: 0 0 20px var(--neon-purple), 0 0 40px var(--neon-purple); animation: pulse 2s infinite; }
     .marker.event-find .marker-inner { background: var(--neon-yellow); box-shadow: 0 0 20px var(--neon-yellow); }
     .marker.event-bonus .marker-inner { background: var(--neon-mint); box-shadow: 0 0 20px var(--neon-mint); }
     .marker.event-quest .marker-inner { background: var(--neon-orange); box-shadow: 0 0 20px var(--neon-orange); }
@@ -80,6 +81,7 @@
     .marker.partner .marker-inner { background: var(--neon-red); color: #fff; box-shadow: 0 0 20px var(--neon-red); }
     .marker.accepted .marker-inner { background: var(--neon-green); box-shadow: 0 0 20px var(--neon-green); }
     .marker.done .marker-inner { background: #888; box-shadow: 0 0 10px #888; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
     .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
     .type-option { background: rgba(0,0,0,0.5); border: 2px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; cursor: pointer; transition: 0.2s; }
     .type-option:hover { border-color: var(--neon-mint); }
@@ -152,6 +154,18 @@
     .sell-form { background: rgba(0,255,136,0.1); border: 2px solid var(--neon-cash); border-radius: 10px; padding: 12px; margin: 12px 0; }
     .sell-form label { display: block; margin: 8px 0; }
     .sell-form input { width: 100%; padding: 8px; background: rgba(0,0,0,0.6); color: white; border: 1px solid var(--neon-cash); border-radius: 6px; }
+    .coop-task { background: rgba(176,38,255,0.1); border: 2px solid var(--neon-purple); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .coop-task h4 { margin: 0 0 8px; color: var(--neon-purple); font-size: 16px; }
+    .coop-deadline { color: var(--neon-yellow); font-weight: 700; font-size: 14px; }
+    .coop-participants { margin: 8px 0; }
+    .coop-participant { padding: 4px 8px; margin: 4px 0; border-radius: 6px; background: rgba(0,0,0,0.3); display: flex; justify-content: space-between; align-items: center; }
+    .coop-participant.pending { border-left: 3px solid var(--neon-yellow); }
+    .coop-participant.accepted { border-left: 3px solid var(--neon-mint); }
+    .coop-participant.completed { border-left: 3px solid var(--neon-green); }
+    .friend-checkbox { display: flex; align-items: center; gap: 8px; padding: 8px; margin: 4px 0; background: rgba(0,0,0,0.3); border-radius: 6px; cursor: pointer; }
+    .friend-checkbox:hover { background: rgba(0,240,255,0.1); }
+    .friend-checkbox input { width: auto; }
+    .datetime-input { width: 100%; padding: 8px; background: rgba(0,0,0,0.6); color: white; border: 1px solid var(--neon-mint); border-radius: 6px; font-size: 14px; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -176,6 +190,8 @@
       <div id="menuDropdown" class="menu-dropdown">
         <button id="newTask">＋ Задание</button>
         <button id="dateTask">🌹 Свидание</button>
+        <button id="newCoopTask">👥 Кооперативное задание</button>
+        <button id="myCoopTasks">📋 Мои кооп. задания</button>
         <button id="buyBizBtn">🏪 Купить бизнес</button>
         <button id="myBizBtn">📊 Мои бизнесы</button>
         <button id="inventoryBtn">🎒 Инвентарь</button>
@@ -235,6 +251,7 @@
     const markers = new Map();
     const eventMarkers = new Map();
     const bizMarkers = new Map();
+    const coopMarkers = new Map();
     let currentRouteLayer = null;
     let currentRouteLayerRadar = null;
     let currentRouteTaskId = null;
@@ -243,11 +260,14 @@
     let preselectedType = null;
     let events = [];
     let businesses = [];
+    let coopTasks = [];
     let inventory = [];
     let recipes = [];
     let marketListings = [];
     let pickingBiz = false;
+    let pickingCoop = false;
     let selectedBizType = null;
+    let selectedCoopFriends = [];
     let previousLevel = 1;
 
     const BUSINESS_TYPES = {
@@ -380,6 +400,23 @@
       }
     }
 
+    function formatDeadline(ts) {
+      if (!ts) return "нет";
+      const d = new Date(ts * 1000);
+      return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function getDeadlineStatus(deadline) {
+      const now = Math.floor(Date.now() / 1000);
+      const diff = deadline - now;
+      if (diff <= 0) return { text: "⏰ Время вышло!", color: "var(--neon-red)" };
+      const hours = Math.floor(diff / 3600);
+      const minutes = Math.floor((diff % 3600) / 60);
+      if (hours > 24) return { text: `⏳ ${Math.floor(hours/24)}д ${hours%24}ч`, color: "var(--neon-green)" };
+      if (hours > 0) return { text: `⏳ ${hours}ч ${minutes}мин`, color: "var(--neon-yellow)" };
+      return { text: `⏳ ${minutes}мин`, color: "var(--neon-orange)" };
+    }
+
     function toggleMenu() {
       $("menuDropdown").classList.toggle("open");
     }
@@ -407,7 +444,7 @@
       c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Стартовый капитал: 5000₽", "muted"));
     }
     function requireUser(action) { return () => { closeMenu(); state ? action() : authPanel(); }; }
-    function stopPick() { picking = false; pickingBiz = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
+    function stopPick() { picking = false; pickingBiz = false; pickingCoop = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
     $("cancelPick").onclick = stopPick;
 
     function addFriendPanel() {
@@ -543,6 +580,7 @@
       if (!state.links.some(p => p.accepted)) { notice("Нужен хотя бы один подтверждённый друг."); return friendsPanel(); }
       preselectedType = null;
       pickingBiz = false;
+      pickingCoop = false;
       picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
 
@@ -552,11 +590,13 @@
       if (activeTask) { notice("⚠️ У вас уже есть принятое задание."); return; }
       preselectedType = "date";
       pickingBiz = false;
+      pickingCoop = false;
       picking = true; map.closePopup(); $("pick").hidden = false; map.getContainer().style.cursor = "crosshair";
     }
 
     function buyBizPanel() {
       preselectedType = null;
+      pickingCoop = false;
       const c = panel("🏪 Купить бизнес");
       c.append(el("p", "Выберите тип бизнеса и разместите его на карте:", "muted"));
       const bizGrid = el("div", undefined, "biz-grid");
@@ -638,118 +678,166 @@
       }
     }
 
-    function inventoryPanel() {
-      const c = panel("🎒 Инвентарь");
-      if (!inventory.length) {
-        c.append(el("p", "Инвентарь пуст. Выполняйте задания и находите предметы!", "muted"));
+    function newCoopTaskPanel() {
+      preselectedType = null;
+      pickingBiz = false;
+      const c = panel("👥 Создать кооперативное задание");
+      c.append(el("p", "Отметьте друзей и выберите место на карте:", "muted"));
+      const title = field(c, "Название задания");
+      title.placeholder = "Например: Ночной клуб 'Неон'";
+      const desc = field(c, "Описание");
+      desc.placeholder = "Например: Встретиться и отметить день рождения";
+      const deadlineLabel = el("label", "Дедлайн (до когда выполнить)");
+      const deadlineInput = el("input");
+      deadlineInput.type = "datetime-local";
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      deadlineInput.value = tomorrow.toISOString().slice(0, 16);
+      deadlineInput.className = "datetime-input";
+      deadlineLabel.append(deadlineInput);
+      c.append(deadlineLabel);
+      const rewardCashLabel = el("label", "Награда в 💵 (рубли)");
+      const rewardCashInput = el("input");
+      rewardCashInput.type = "number";
+      rewardCashInput.min = "0";
+      rewardCashInput.value = "500";
+      rewardCashInput.style.fontSize = "18px";
+      rewardCashInput.style.textAlign = "center";
+      rewardCashLabel.append(rewardCashInput);
+      c.append(rewardCashLabel);
+      const rewardHeartsLabel = el("label", "Бонусные ❤️");
+      const rewardHeartsInput = el("input");
+      rewardHeartsInput.type = "number";
+      rewardHeartsInput.min = "0";
+      rewardHeartsInput.value = "5";
+      rewardHeartsInput.style.fontSize = "18px";
+      rewardHeartsInput.style.textAlign = "center";
+      rewardHeartsLabel.append(rewardHeartsInput);
+      c.append(rewardHeartsLabel);
+      const friendsLabel = el("label", "Выберите друзей-участников:");
+      const friendsList = el("div");
+      const acceptedFriends = state.links.filter(p => p.accepted);
+      if (acceptedFriends.length === 0) {
+        friendsList.append(el("p", "У вас нет друзей. Сначала добавьте!", "muted"));
+      } else {
+        selectedCoopFriends = [];
+        for (const f of acceptedFriends) {
+          const cb = el("label", undefined, "friend-checkbox");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = f.id;
+          checkbox.onchange = () => {
+            if (checkbox.checked) {
+              selectedCoopFriends.push(f.id);
+            } else {
+              selectedCoopFriends = selectedCoopFriends.filter(id => id !== f.id);
+            }
+          };
+          cb.append(checkbox);
+          cb.append(el("span", f.name + " (💵 " + (f.cash || 0) + "₽)"));
+          friendsList.append(cb);
+        }
+      }
+      friendsLabel.append(friendsList);
+      c.append(friendsLabel);
+      c.append(btn("📍 Выбрать место на карте", () => {
+        if (!title.value.trim()) { notice("⚠️ Введите название!"); return; }
+        if (selectedCoopFriends.length === 0) { notice("⚠️ Выберите хотя бы одного друга!"); return; }
+        const deadline = new Date(deadlineInput.value).getTime() / 1000;
+        if (isNaN(deadline) || deadline <= Math.floor(Date.now() / 1000)) { notice("⚠️ Дедлайн должен быть в будущем!"); return; }
+        box.close();
+        pickingCoop = true;
+        picking = false;
+        pickingBiz = false;
+        $("pick").hidden = false;
+        $("pick").textContent = "Нажмите на карту для размещения кооперативного задания";
+        map.getContainer().style.cursor = "crosshair";
+        window._coopData = {
+          title: title.value.trim(),
+          description: desc.value.trim(),
+          deadline: deadline,
+          rewardCash: parseInt(rewardCashInput.value) || 0,
+          rewardHearts: parseInt(rewardHeartsInput.value) || 0,
+          participants: selectedCoopFriends
+        };
+      }, "primary"));
+    }
+
+    function myCoopTasksPanel() {
+      const c = panel("📋 Мои кооперативные задания");
+      c.append(btn("🔄 Обновить", async () => { box.close(); myCoopTasksPanel(); }, "muted"));
+      if (!coopTasks.length) {
+        c.append(el("p", "У вас нет кооперативных заданий.", "muted"));
+        c.append(btn("👥 Создать новое", () => { box.close(); newCoopTaskPanel(); }, "primary"));
         return;
       }
-      for (const item of inventory) {
-        const itemData = ITEMS[item.item_id] || { name: item.item_id, type: "unknown", description: "" };
-        const row = el("div", undefined, "inventory-item");
-        row.append(el("div", itemData.name.split(" ")[0], "inventory-icon"));
-        const info = el("div", undefined, "inventory-info");
-        info.append(el("strong", itemData.name));
-        info.append(el("small", itemData.description));
-        row.append(info);
-        row.append(el("div", "x" + item.quantity, "inventory-qty"));
-        if (itemData.type === "food" || itemData.type === "medicine") {
-          row.append(btn("Использовать", async () => {
-            await api("inventory/use", { item_id: item.item_id });
-            sounds.complete();
+      for (const task of coopTasks) {
+        const isCreator = task.creator_id === state.me.id;
+        const myParticipation = task.participants.find(p => p.user_id === state.me.id);
+        const myStatus = myParticipation ? myParticipation.status : null;
+        const deadlineInfo = getDeadlineStatus(task.deadline);
+        const row = el("div", undefined, "coop-task");
+        row.append(el("h4", (isCreator ? "📝 " : "👥 ") + task.title));
+        if (task.description) row.append(el("p", task.description, "muted"));
+        row.append(el("p", "📍 Координаты: " + task.location_lat.toFixed(4) + ", " + task.location_lng.toFixed(4), "muted"));
+        const deadlineEl = el("p", deadlineInfo.text, "coop-deadline");
+        deadlineEl.style.color = deadlineInfo.color;
+        row.append(deadlineEl);
+        if (task.reward_cash > 0 || task.reward_hearts > 0) {
+          let rewardText = "🎁 Награда: ";
+          if (task.reward_cash > 0) rewardText += task.reward_cash + "₽ ";
+          if (task.reward_hearts > 0) rewardText += "+" + task.reward_hearts + "❤️";
+          row.append(el("p", rewardText, "cash-reward"));
+        }
+        const participantsEl = el("div", undefined, "coop-participants");
+        participantsEl.append(el("p", "👥 Участники:", "muted"));
+        for (const p of task.participants) {
+          const statusText = p.status === "completed" ? "✅ Выполнено" : p.status === "accepted" ? "⏳ В процессе" : "⏸️ Ожидает";
+          const pEl = el("div", p.name + " — " + statusText, "coop-participant " + p.status);
+          participantsEl.append(pEl);
+        }
+        row.append(participantsEl);
+        const btnBar = el("div", undefined, "bar");
+        if (!isCreator && myStatus === "pending") {
+          btnBar.append(btn("✅ Принять задание", async () => {
+            await api("coop-tasks/" + task.id + "/accept", {});
+            sounds.accept();
             box.close();
             await refresh();
-            notice("✅ Предмет использован!");
-          }, "cash-btn"));
+            notice("Задание принято!");
+          }, "accept"));
         }
+        if (myStatus === "accepted") {
+          btnBar.append(btn("📍 Я на месте!", async () => {
+            const result = await api("coop-tasks/" + task.id + "/complete", {});
+            sounds.complete();
+            handleNewAchievements(result);
+            box.close();
+            await refresh();
+            notice("✅ Задание выполнено! Награда получена!");
+          }, "primary"));
+        }
+        btnBar.append(btn("🗺️ На карте", () => { box.close(); map.setView([task.location_lat, task.location_lng], 16); const m = coopMarkers.get(task.id); if (m) m.marker.openPopup(); }));
+        row.append(btnBar);
         c.append(row);
       }
+      c.append(btn("👥 Создать новое задание", () => { box.close(); newCoopTaskPanel(); }, "primary"));
     }
 
-    function craftPanel() {
-      const c = panel("🔨 Крафт");
-      c.append(el("p", "Создавайте предметы из ресурсов:", "muted"));
-      for (const [recipeId, recipe] of Object.entries(RECIPES)) {
-        const row = el("div", undefined, "craft-recipe");
-        row.append(el("h4", recipe.name));
-        const ingredients = Object.entries(recipe.ingredients).map(([itemId, qty]) => {
-          const item = ITEMS[itemId] || { name: itemId };
-          const invItem = inventory.find(i => i.item_id === itemId);
-          const has = invItem ? invItem.quantity : 0;
-          const color = has >= qty ? "var(--neon-green)" : "var(--neon-red)";
-          return `<span style="color: ${color};">${item.name} x${qty} (${has}/${qty})</span>`;
-        }).join(", ");
-        row.append(el("div", "Требуется: " + ingredients, "craft-ingredients"));
-        row.append(btn("Скрафтить", async () => {
-          const result = await api("craft", { recipe_id: recipeId });
-          sounds.complete();
-          box.close();
-          await refresh();
-          notice("🔨 Создано: " + result.crafted + " x" + result.quantity);
-        }, "cash-btn"));
-        c.append(row);
-      }
-    }
-
-    function marketPanel() {
-      const c = panel("🏪 Рынок");
-      c.append(el("p", "Покупайте и продавайте предметы:", "muted"));
-      
-      const sellSection = el("div", undefined, "sell-form");
-      sellSection.append(el("h4", "Продать предмет"));
-      const itemSelect = el("select");
-      itemSelect.innerHTML = '<option value="">Выберите предмет</option>';
-      for (const item of inventory) {
-        const itemData = ITEMS[item.item_id] || { name: item.item_id };
-        const option = el("option", itemData.name + " (x" + item.quantity + ")");
-        option.value = item.item_id;
-        itemSelect.append(option);
-      }
-      sellSection.append(itemSelect);
-      const qtyInput = el("input");
-      qtyInput.type = "number";
-      qtyInput.min = "1";
-      qtyInput.value = "1";
-      qtyInput.placeholder = "Количество";
-      sellSection.append(qtyInput);
-      const priceInput = el("input");
-      priceInput.type = "number";
-      priceInput.min = "1";
-      priceInput.value = "100";
-      priceInput.placeholder = "Цена в ₽";
-      sellSection.append(priceInput);
-      sellSection.append(btn("Выставить на продажу", async () => {
-        const itemId = itemSelect.value;
-        const qty = parseInt(qtyInput.value);
-        const price = parseInt(priceInput.value);
-        if (!itemId) throw new Error("Выберите предмет");
-        if (!qty || qty < 1) throw new Error("Неверное количество");
-        if (!price || price < 1) throw new Error("Неверная цена");
-        await api("market/sell", { item_id: itemId, quantity: qty, price: price });
-        sounds.cash();
-        box.close();
-        await refresh();
-        notice("🏪 Предмет выставлен на продажу!");
-      }, "cash-btn"));
-      c.append(sellSection);
-
-      c.append(el("h3", "Доступные предложения"));
-      if (!marketListings.length) {
-        c.append(el("p", "Пока нет предложений.", "muted"));
-        return;
-      }
-      for (const listing of marketListings) {
-        const row = el("div", undefined, "market-listing");
-        row.append(el("h4", listing.item_name));
-        row.append(el("p", "Продавец: " + listing.seller_name, "muted"));
-        row.append(el("p", "Количество: x" + listing.quantity, "muted"));
-        row.append(el("p", "💵 " + listing.price + "₽", "market-price"));
+    function shopPanel() {
+      const c = panel("🛒 Магазин");
+      c.append(el("p", "Купи предметы для восстановления энергии:", "muted"));
+      for (const [key, item] of Object.entries(ITEMS)) {
+        if (item.type !== "food" && item.type !== "medicine") continue;
+        const row = el("div", undefined, "shop-item");
+        row.append(el("h4", item.name));
+        row.append(el("p", item.description, "muted"));
+        if (item.energy) row.append(el("p", "⚡ +" + item.energy + " энергии", "cash-reward"));
         row.append(btn("Купить", async () => {
-          await api("market/" + listing.id + "/buy", {});
+          await api("shop/" + key + "/buy", {});
           sounds.cash();
           box.close();
           await refresh();
-          notice("🏪 Предмет куплен!");
+          notice("✅ Куплено!");
         }, "cash-btn"));
         c.append(row);
       }
@@ -862,14 +950,51 @@
       }, "cash-btn"));
     }
 
+    function coopTaskPanel(lat, lng) {
+      if (!window._coopData) { notice("Данные задания не сохранены"); return; }
+      const data = window._coopData;
+      const c = panel("👥 Подтверждение кооперативного задания");
+      c.append(el("small", "Координаты: " + lat.toFixed(5) + ", " + lng.toFixed(5)));
+      const infoBox = el("div", data.title);
+      infoBox.className = "coop-task";
+      const deadlineStr = new Date(data.deadline * 1000).toLocaleString("ru-RU");
+      infoBox.innerHTML = '<h4>' + data.title + '</h4>' +
+        (data.description ? '<p>' + data.description + '</p>' : '') +
+        '<p>📅 Дедлайн: ' + deadlineStr + '</p>' +
+        '<p>👥 Участники: ' + data.participants.length + ' друзей</p>' +
+        '<p>🎁 Награда: ' + data.rewardCash + '₽ + ' + data.rewardHearts + '❤️ каждому</p>';
+      c.append(infoBox);
+      c.append(btn("✅ Создать задание", async () => {
+        await api("coop-tasks", {
+          title: data.title,
+          description: data.description,
+          lat: lat,
+          lng: lng,
+          deadline: data.deadline,
+          reward_cash: data.rewardCash,
+          reward_hearts: data.rewardHearts,
+          participants: data.participants
+        });
+        sounds.task();
+        box.close();
+        pickingCoop = false;
+        window._coopData = null;
+        await refresh();
+        notice("👥 Кооперативное задание создано!");
+      }, "primary"));
+    }
+
     map.on("click", e => {
-      if (!picking && !pickingBiz) return;
+      if (!picking && !pickingBiz && !pickingCoop) return;
       const pos = e.latlng.wrap();
       if (Math.abs(pos.lat) > 85.0511) return notice("Выберите точку ближе к центру карты.");
       const isBiz = pickingBiz;
+      const isCoop = pickingCoop;
       stopPick();
       if (isBiz) {
         bizPanel(pos.lat, pos.lng);
+      } else if (isCoop) {
+        coopTaskPanel(pos.lat, pos.lng);
       } else {
         taskPanel(pos.lat, pos.lng);
       }
@@ -975,6 +1100,48 @@
           } else {
             row.append(el("p", "Чужой бизнес", "muted"));
           }
+        } else if (item.kind === "coop") {
+          const t = item.data;
+          const deadlineInfo = getDeadlineStatus(t.deadline);
+          row.append(el("strong", "👥 " + t.title));
+          if (t.description) row.append(el("p", t.description, "muted"));
+          const deadlineEl = el("p", "📅 " + deadlineInfo.text, "coop-deadline");
+          deadlineEl.style.color = deadlineInfo.color;
+          row.append(deadlineEl);
+          if (t.reward_cash > 0 || t.reward_hearts > 0) {
+            let rewardText = "🎁 Награда каждому: ";
+            if (t.reward_cash > 0) rewardText += t.reward_cash + "₽ ";
+            if (t.reward_hearts > 0) rewardText += "+" + t.reward_hearts + "❤️";
+            row.append(el("p", rewardText, "cash-reward"));
+          }
+          const participantsEl = el("div", undefined, "coop-participants");
+          for (const p of t.participants) {
+            const statusText = p.status === "completed" ? "✅" : p.status === "accepted" ? "⏳" : "⏸️";
+            const pEl = el("div", statusText + " " + p.name, "coop-participant " + p.status);
+            participantsEl.append(pEl);
+          }
+          row.append(participantsEl);
+          const myParticipation = t.participants.find(p => p.user_id === state.me.id);
+          if (myParticipation && myParticipation.status === "pending") {
+            row.append(btn("✅ Принять", async () => {
+              await api("coop-tasks/" + t.id + "/accept", {});
+              sounds.accept();
+              box.close();
+              await refresh();
+              notice("Задание принято!");
+            }, "accept"));
+          }
+          if (myParticipation && myParticipation.status === "accepted") {
+            row.append(btn("📍 Я на месте!", async () => {
+              const result = await api("coop-tasks/" + t.id + "/complete", {});
+              sounds.complete();
+              handleNewAchievements(result);
+              box.close();
+              await refresh();
+              notice("✅ Задание выполнено!");
+            }, "primary"));
+          }
+          row.append(btn("🗺️ Маршрут", async () => { await showRouteForTask({ lat: t.location_lat, lng: t.location_lng }); }));
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча", date: "🌹 Свидание" };
@@ -1058,6 +1225,8 @@
         else if (ft.status === "accepted") { cls = "accepted"; glyph = "▶"; }
         else if (ft.type === "date") { cls = "date"; glyph = "💝"; }
         else { cls = ft.type || "reach"; glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍"; }
+      } else if (first.kind === "coop") {
+        cls = "coop"; glyph = "👥";
       } else if (first.kind === "partner") { cls = "partner"; glyph = "💖"; }
       else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
       if (items.length > 1) glyph = String(items.length);
@@ -1068,6 +1237,21 @@
       const groups = new Map();
       function add(kind, data) { const key = pointKey(data); if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ kind, data }); }
       for (const t of state.tasks) add("task", t);
+      for (const t of coopTasks) {
+        if (t.status === "active") {
+          add("coop", {
+            id: t.id,
+            lat: t.location_lat,
+            lng: t.location_lng,
+            title: t.title,
+            deadline: t.deadline,
+            participants: t.participants,
+            reward_cash: t.reward_cash,
+            reward_hearts: t.reward_hearts,
+            creator_id: t.creator_id
+          });
+        }
+      }
       for (const p of [state.me, ...state.links.filter(p => p.accepted)]) { if (p.lat !== null) add("person", p); }
       if (state.partner && state.partner.lat !== null) {
         const key = pointKey(state.partner);
@@ -1078,7 +1262,18 @@
       for (const [key, items] of groups) {
         const info = markerInfo(items);
         const data = info.data;
-        const title = items.length > 1 ? "Объектов: " + items.length : items[0].kind === "task" ? items[0].data.title : items[0].kind === "partner" ? "Партнёр: " + data.name : data.name;
+        let title;
+        if (items[0].kind === "coop") {
+          title = "👥 " + data.title;
+        } else if (items.length > 1) {
+          title = "Объектов: " + items.length;
+        } else if (items[0].kind === "task") {
+          title = items[0].data.title;
+        } else if (items[0].kind === "partner") {
+          title = "Партнёр: " + data.name;
+        } else {
+          title = data.name;
+        }
         const existing = markers.get(key);
         if (existing && existing.cls === info.cls && existing.glyph === info.glyph) {
           existing.marker.setLatLng([data.lat, data.lng]);
@@ -1130,6 +1325,8 @@
       $("menuToggle").hidden = !isLoggedIn;
       $("newTask").hidden = !isLoggedIn;
       $("dateTask").hidden = !isLoggedIn || !state.partner;
+      $("newCoopTask").hidden = !isLoggedIn;
+      $("myCoopTasks").hidden = !isLoggedIn;
       $("buyBizBtn").hidden = !isLoggedIn;
       $("myBizBtn").hidden = !isLoggedIn;
       $("inventoryBtn").hidden = !isLoggedIn;
@@ -1357,6 +1554,121 @@
       });
     }
 
+    function inventoryPanel() {
+      const c = panel("🎒 Инвентарь");
+      if (!inventory.length) {
+        c.append(el("p", "Инвентарь пуст. Выполняйте задания и находите предметы!", "muted"));
+        return;
+      }
+      for (const item of inventory) {
+        const itemData = ITEMS[item.item_id] || { name: item.item_id, type: "unknown", description: "" };
+        const row = el("div", undefined, "inventory-item");
+        row.append(el("div", itemData.name.split(" ")[0], "inventory-icon"));
+        const info = el("div", undefined, "inventory-info");
+        info.append(el("strong", itemData.name));
+        info.append(el("small", itemData.description));
+        row.append(info);
+        row.append(el("div", "x" + item.quantity, "inventory-qty"));
+        if (itemData.type === "food" || itemData.type === "medicine") {
+          row.append(btn("Использовать", async () => {
+            await api("inventory/use", { item_id: item.item_id });
+            sounds.complete();
+            box.close();
+            await refresh();
+            notice("✅ Предмет использован!");
+          }, "cash-btn"));
+        }
+        c.append(row);
+      }
+    }
+
+    function craftPanel() {
+      const c = panel("🔨 Крафт");
+      c.append(el("p", "Создавайте предметы из ресурсов:", "muted"));
+      for (const [recipeId, recipe] of Object.entries(RECIPES)) {
+        const row = el("div", undefined, "craft-recipe");
+        row.append(el("h4", recipe.name));
+        const ingredients = Object.entries(recipe.ingredients).map(([itemId, qty]) => {
+          const item = ITEMS[itemId] || { name: itemId };
+          const invItem = inventory.find(i => i.item_id === itemId);
+          const has = invItem ? invItem.quantity : 0;
+          const color = has >= qty ? "var(--neon-green)" : "var(--neon-red)";
+          return '<span style="color: ' + color + ';">' + item.name + ' x' + qty + ' (' + has + '/' + qty + ')</span>';
+        }).join(", ");
+        row.append(el("div", "Требуется: " + ingredients, "craft-ingredients"));
+        row.append(btn("Скрафтить", async () => {
+          const result = await api("craft", { recipe_id: recipeId });
+          sounds.complete();
+          box.close();
+          await refresh();
+          notice("🔨 Создано: " + result.crafted + " x" + result.quantity);
+        }, "cash-btn"));
+        c.append(row);
+      }
+    }
+
+    function marketPanel() {
+      const c = panel("🏪 Рынок");
+      c.append(el("p", "Покупайте и продавайте предметы:", "muted"));
+      const sellSection = el("div", undefined, "sell-form");
+      sellSection.append(el("h4", "Продать предмет"));
+      const itemSelect = el("select");
+      itemSelect.innerHTML = '<option value="">Выберите предмет</option>';
+      for (const item of inventory) {
+        const itemData = ITEMS[item.item_id] || { name: item.item_id };
+        const option = el("option", itemData.name + " (x" + item.quantity + ")");
+        option.value = item.item_id;
+        itemSelect.append(option);
+      }
+      sellSection.append(itemSelect);
+      const qtyInput = el("input");
+      qtyInput.type = "number";
+      qtyInput.min = "1";
+      qtyInput.value = "1";
+      qtyInput.placeholder = "Количество";
+      sellSection.append(qtyInput);
+      const priceInput = el("input");
+      priceInput.type = "number";
+      priceInput.min = "1";
+      priceInput.value = "100";
+      priceInput.placeholder = "Цена в ₽";
+      sellSection.append(priceInput);
+      sellSection.append(btn("Выставить на продажу", async () => {
+        const itemId = itemSelect.value;
+        const qty = parseInt(qtyInput.value);
+        const price = parseInt(priceInput.value);
+        if (!itemId) throw new Error("Выберите предмет");
+        if (!qty || qty < 1) throw new Error("Неверное количество");
+        if (!price || price < 1) throw new Error("Неверная цена");
+        await api("market/sell", { item_id: itemId, quantity: qty, price: price });
+        sounds.cash();
+        box.close();
+        await refresh();
+        notice("🏪 Предмет выставлен на продажу!");
+      }, "cash-btn"));
+      c.append(sellSection);
+      c.append(el("h3", "Доступные предложения"));
+      if (!marketListings.length) {
+        c.append(el("p", "Пока нет предложений.", "muted"));
+        return;
+      }
+      for (const listing of marketListings) {
+        const row = el("div", undefined, "market-listing");
+        row.append(el("h4", listing.item_name));
+        row.append(el("p", "Продавец: " + listing.seller_name, "muted"));
+        row.append(el("p", "Количество: x" + listing.quantity, "muted"));
+        row.append(el("p", "💵 " + listing.price + "₽", "market-price"));
+        row.append(btn("Купить", async () => {
+          await api("market/" + listing.id + "/buy", {});
+          sounds.cash();
+          box.close();
+          await refresh();
+          notice("🏪 Предмет куплен!");
+        }, "cash-btn"));
+        c.append(row);
+      }
+    }
+
     async function refresh() {
       const version = ++refreshVersion;
       try {
@@ -1370,13 +1682,11 @@
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; return;
         }
-        
         if (state.me.level > previousLevel) {
           sounds.levelup();
           notice(`🎉 Уровень повышен! Теперь ты ${state.me.level} уровня!`);
         }
         previousLevel = state.me.level;
-        
         draw();
         if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
           map.setView([state.me.lat, state.me.lng], 15); mapCenteredOnUser = true;
@@ -1387,6 +1697,19 @@
         const bizResult = await apiGet("businesses");
         businesses = bizResult.businesses;
         drawBusinesses();
+        try {
+          const coopResult = await apiGet("coop-tasks");
+          coopTasks = coopResult.tasks;
+          drawCoopTasks();
+        } catch(e) {
+          coopTasks = [];
+        }
+        try {
+          const marketResult = await apiGet("market");
+          marketListings = marketResult.listings;
+        } catch(e) {
+          marketListings = [];
+        }
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
@@ -1399,11 +1722,34 @@
       }
     }
 
+    function drawCoopTasks() {
+      const now = Math.floor(Date.now() / 1000);
+      for (const [id, marker] of coopMarkers) {
+        const task = coopTasks.find(t => t.id === id);
+        if (!task || task.status !== "active" || task.deadline < now) {
+          map.removeLayer(marker);
+          coopMarkers.delete(id);
+        }
+      }
+      for (const task of coopTasks) {
+        if (coopMarkers.has(task.id)) continue;
+        if (task.status !== "active") continue;
+        if (task.deadline < now) continue;
+        const marker = L.marker([task.location_lat, task.location_lng], {
+          icon: L.divIcon({ className: "marker coop", html: '<div class="marker-inner">👥</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: "👥 " + task.title, alt: task.title, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "coop", data: task }]));
+        coopMarkers.set(task.id, marker);
+      }
+    }
+
     $("account").onclick = requireUser(accountPanel);
     $("friendsBtn").onclick = requireUser(friendsPanel);
     $("addFriend").onclick = requireUser(addFriendPanel);
     $("newTask").onclick = requireUser(startTask);
     $("dateTask").onclick = requireUser(startDateTask);
+    $("newCoopTask").onclick = requireUser(newCoopTaskPanel);
+    $("myCoopTasks").onclick = requireUser(myCoopTasksPanel);
     $("buyBizBtn").onclick = requireUser(buyBizPanel);
     $("myBizBtn").onclick = requireUser(myBizPanel);
     $("inventoryBtn").onclick = requireUser(inventoryPanel);
