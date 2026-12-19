@@ -121,10 +121,6 @@
     .menu-dropdown.open { display: flex; }
     .menu-dropdown button { width: 100%; text-align: left; }
     .controls-wrapper { position: relative; margin-top: 7px; }
-    
-    /* Новые стили для XP, достижений и рейтинга */
-    .xp-bar-container { width: 100%; height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px; overflow: hidden; margin-top: 4px; }
-    .xp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--neon-xp), var(--neon-mint)); transition: width 0.5s ease; }
     .achievement-item { background: rgba(0,0,0,0.4); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; display: flex; align-items: center; gap: 10px; }
     .achievement-item.unlocked { border-color: var(--neon-yellow); background: rgba(255, 204, 0, 0.1); }
     .achievement-icon { font-size: 24px; }
@@ -141,7 +137,21 @@
     .leaderboard-name { font-weight: 700; color: #fff; }
     .leaderboard-stats { font-size: 12px; color: var(--neon-xp); }
     .leaderboard-me { background: rgba(255, 45, 149, 0.15); border-radius: 6px; padding: 4px 8px; margin: 0 -8px; }
-
+    .inventory-item { background: rgba(0,240,255,0.1); border: 2px solid var(--neon-mint); border-radius: 10px; padding: 12px; margin: 8px 0; display: flex; align-items: center; gap: 12px; }
+    .inventory-icon { font-size: 32px; }
+    .inventory-info { flex: 1; }
+    .inventory-info strong { display: block; color: #fff; font-size: 14px; }
+    .inventory-info small { color: #b0a0c0; font-size: 12px; }
+    .inventory-qty { color: var(--neon-yellow); font-weight: 700; font-size: 16px; }
+    .craft-recipe { background: rgba(176,38,255,0.1); border: 2px solid var(--neon-purple); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .craft-recipe h4 { margin: 0 0 8px; color: var(--neon-purple); font-size: 16px; }
+    .craft-ingredients { font-size: 13px; color: #b0a0c0; margin: 8px 0; }
+    .market-listing { background: rgba(255,102,0,0.1); border: 2px solid var(--neon-orange); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .market-listing h4 { margin: 0 0 8px; color: var(--neon-orange); font-size: 16px; }
+    .market-price { color: var(--neon-cash); font-weight: 700; font-size: 16px; }
+    .sell-form { background: rgba(0,255,136,0.1); border: 2px solid var(--neon-cash); border-radius: 10px; padding: 12px; margin: 12px 0; }
+    .sell-form label { display: block; margin: 8px 0; }
+    .sell-form input { width: 100%; padding: 8px; background: rgba(0,0,0,0.6); color: white; border: 1px solid var(--neon-cash); border-radius: 6px; }
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -168,7 +178,9 @@
         <button id="dateTask">🌹 Свидание</button>
         <button id="buyBizBtn">🏪 Купить бизнес</button>
         <button id="myBizBtn">📊 Мои бизнесы</button>
-        <button id="shopBtn">🛒 Магазин</button>
+        <button id="inventoryBtn">🎒 Инвентарь</button>
+        <button id="craftBtn">🔨 Крафт</button>
+        <button id="marketBtn">🏪 Рынок</button>
         <button id="achievementsBtn">🎯 Достижения</button>
         <button id="leaderboardBtn">🏆 Рейтинг</button>
         <button id="eventsBtn">🎲 События</button>
@@ -231,6 +243,9 @@
     let preselectedType = null;
     let events = [];
     let businesses = [];
+    let inventory = [];
+    let recipes = [];
+    let marketListings = [];
     let pickingBiz = false;
     let selectedBizType = null;
     let previousLevel = 1;
@@ -243,14 +258,25 @@
       office: { title: "🏢 Офис", price: 20000, income: 2000 }
     };
 
-    const SHOP_ITEMS = {
-      coffee: { title: "☕ Кофе", price: 80, energy: 20, description: "Бодрящий кофе" },
-      pizza: { title: "🍕 Пицца", price: 150, energy: 40, description: "Сытная пицца" },
-      energy_drink: { title: "🥤 Энергетик", price: 120, energy: 30, description: "Заряд энергии" },
-      lunch: { title: "🍱 Обед", price: 300, energy: 70, description: "Полноценный обед" }
+    const ITEMS = {
+      wood: { name: "🪵 Дерево", type: "resource", description: "Строительный материал" },
+      stone: { name: "🪨 Камень", type: "resource", description: "Крепкий камень" },
+      metal: { name: "⚙️ Металл", type: "resource", description: "Металлический слиток" },
+      hammer: { name: "🔨 Молоток", type: "tool", description: "Инструмент для крафта" },
+      saw: { name: "🪚 Пила", type: "tool", description: "Для распила дерева" },
+      bread: { name: "🍞 Хлеб", type: "food", description: "Восстанавливает 20 энергии", energy: 20 },
+      meat: { name: "🍖 Мясо", type: "food", description: "Восстанавливает 40 энергии", energy: 40 },
+      medkit: { name: "💊 Аптечка", type: "medicine", description: "Восстанавливает 50 HP" },
+      key: { name: "🗝️ Ключ", type: "key", description: "Открывает сундуки" }
     };
 
-    // Локальная карта достижений для уведомлений
+    const RECIPES = {
+      hammer: { name: "🔨 Молоток", ingredients: { metal: 2, wood: 1 }, result: 1 },
+      saw: { name: "🪚 Пила", ingredients: { metal: 1, wood: 2 }, result: 1 },
+      bread: { name: "🍞 Хлеб", ingredients: { wood: 1 }, result: 2 },
+      medkit: { name: "💊 Аптечка", ingredients: { metal: 1, stone: 1 }, result: 1 }
+    };
+
     const ACHIEVEMENTS_DATA = {
       first_task: { name: "🎯 Первые шаги", reward: "100₽ + 1❤️" },
       task_master: { name: "🏆 Мастер заданий", reward: "500₽ + 5❤️" },
@@ -291,7 +317,8 @@
       partner: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 120); setTimeout(() => playTone(784, 0.15, "sine"), 240); },
       event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); },
       achievement: () => { playTone(880, 0.1, "sine"); setTimeout(() => playTone(1100, 0.1, "sine"), 100); setTimeout(() => playTone(1320, 0.1, "sine"), 200); setTimeout(() => playTone(1760, 0.3, "sine"), 300); },
-      levelup: () => { playTone(440, 0.1, "square"); setTimeout(() => playTone(554, 0.1, "square"), 100); setTimeout(() => playTone(659, 0.1, "square"), 200); setTimeout(() => playTone(880, 0.3, "square"), 300); }
+      levelup: () => { playTone(440, 0.1, "square"); setTimeout(() => playTone(554, 0.1, "square"), 100); setTimeout(() => playTone(659, 0.1, "square"), 200); setTimeout(() => playTone(880, 0.3, "square"), 300); },
+      item: () => { playTone(660, 0.08, "sine"); setTimeout(() => playTone(880, 0.15, "sine"), 80); }
     };
 
     function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -333,7 +360,6 @@
       return data;
     }
 
-    // Обработка новых достижений от API
     function handleNewAchievements(result) {
       if (result && result.new_achievements && result.new_achievements.length > 0) {
         result.new_achievements.forEach(achId => {
@@ -343,6 +369,14 @@
             notice(`🏆 Достижение: ${ach.name}! (${ach.reward})`);
           }
         });
+      }
+    }
+
+    function handleItemsFound(items) {
+      if (items && Object.keys(items).length > 0) {
+        const itemNames = Object.entries(items).map(([id, qty]) => `${ITEMS[id]?.name || id} x${qty}`).join(", ");
+        sounds.item();
+        notice(`🎁 Найдены предметы: ${itemNames}`);
       }
     }
 
@@ -604,22 +638,118 @@
       }
     }
 
-    function shopPanel() {
-      const c = panel("🛒 Магазин");
-      c.append(el("p", "Купи предметы для восстановления энергии:", "muted"));
-      for (const [key, item] of Object.entries(SHOP_ITEMS)) {
-        const row = el("div", undefined, "shop-item");
-        row.append(el("h4", item.title));
-        row.append(el("p", item.description, "muted"));
-        row.append(el("p", "⚡ +" + item.energy + " энергии", "cash-reward"));
-        row.append(el("p", "💵 " + item.price + "₽", "cash-reward"));
-        row.append(btn("Купить", async () => {
-          const result = await api("shop/" + key + "/buy", {});
-          sounds.cash();
-          handleNewAchievements(result);
+    function inventoryPanel() {
+      const c = panel("🎒 Инвентарь");
+      if (!inventory.length) {
+        c.append(el("p", "Инвентарь пуст. Выполняйте задания и находите предметы!", "muted"));
+        return;
+      }
+      for (const item of inventory) {
+        const itemData = ITEMS[item.item_id] || { name: item.item_id, type: "unknown", description: "" };
+        const row = el("div", undefined, "inventory-item");
+        row.append(el("div", itemData.name.split(" ")[0], "inventory-icon"));
+        const info = el("div", undefined, "inventory-info");
+        info.append(el("strong", itemData.name));
+        info.append(el("small", itemData.description));
+        row.append(info);
+        row.append(el("div", "x" + item.quantity, "inventory-qty"));
+        if (itemData.type === "food" || itemData.type === "medicine") {
+          row.append(btn("Использовать", async () => {
+            await api("inventory/use", { item_id: item.item_id });
+            sounds.complete();
+            box.close();
+            await refresh();
+            notice("✅ Предмет использован!");
+          }, "cash-btn"));
+        }
+        c.append(row);
+      }
+    }
+
+    function craftPanel() {
+      const c = panel("🔨 Крафт");
+      c.append(el("p", "Создавайте предметы из ресурсов:", "muted"));
+      for (const [recipeId, recipe] of Object.entries(RECIPES)) {
+        const row = el("div", undefined, "craft-recipe");
+        row.append(el("h4", recipe.name));
+        const ingredients = Object.entries(recipe.ingredients).map(([itemId, qty]) => {
+          const item = ITEMS[itemId] || { name: itemId };
+          const invItem = inventory.find(i => i.item_id === itemId);
+          const has = invItem ? invItem.quantity : 0;
+          const color = has >= qty ? "var(--neon-green)" : "var(--neon-red)";
+          return `<span style="color: ${color};">${item.name} x${qty} (${has}/${qty})</span>`;
+        }).join(", ");
+        row.append(el("div", "Требуется: " + ingredients, "craft-ingredients"));
+        row.append(btn("Скрафтить", async () => {
+          const result = await api("craft", { recipe_id: recipeId });
+          sounds.complete();
           box.close();
           await refresh();
-          notice("✅ Куплено! Энергия: " + result.energy);
+          notice("🔨 Создано: " + result.crafted + " x" + result.quantity);
+        }, "cash-btn"));
+        c.append(row);
+      }
+    }
+
+    function marketPanel() {
+      const c = panel("🏪 Рынок");
+      c.append(el("p", "Покупайте и продавайте предметы:", "muted"));
+      
+      const sellSection = el("div", undefined, "sell-form");
+      sellSection.append(el("h4", "Продать предмет"));
+      const itemSelect = el("select");
+      itemSelect.innerHTML = '<option value="">Выберите предмет</option>';
+      for (const item of inventory) {
+        const itemData = ITEMS[item.item_id] || { name: item.item_id };
+        const option = el("option", itemData.name + " (x" + item.quantity + ")");
+        option.value = item.item_id;
+        itemSelect.append(option);
+      }
+      sellSection.append(itemSelect);
+      const qtyInput = el("input");
+      qtyInput.type = "number";
+      qtyInput.min = "1";
+      qtyInput.value = "1";
+      qtyInput.placeholder = "Количество";
+      sellSection.append(qtyInput);
+      const priceInput = el("input");
+      priceInput.type = "number";
+      priceInput.min = "1";
+      priceInput.value = "100";
+      priceInput.placeholder = "Цена в ₽";
+      sellSection.append(priceInput);
+      sellSection.append(btn("Выставить на продажу", async () => {
+        const itemId = itemSelect.value;
+        const qty = parseInt(qtyInput.value);
+        const price = parseInt(priceInput.value);
+        if (!itemId) throw new Error("Выберите предмет");
+        if (!qty || qty < 1) throw new Error("Неверное количество");
+        if (!price || price < 1) throw new Error("Неверная цена");
+        await api("market/sell", { item_id: itemId, quantity: qty, price: price });
+        sounds.cash();
+        box.close();
+        await refresh();
+        notice("🏪 Предмет выставлен на продажу!");
+      }, "cash-btn"));
+      c.append(sellSection);
+
+      c.append(el("h3", "Доступные предложения"));
+      if (!marketListings.length) {
+        c.append(el("p", "Пока нет предложений.", "muted"));
+        return;
+      }
+      for (const listing of marketListings) {
+        const row = el("div", undefined, "market-listing");
+        row.append(el("h4", listing.item_name));
+        row.append(el("p", "Продавец: " + listing.seller_name, "muted"));
+        row.append(el("p", "Количество: x" + listing.quantity, "muted"));
+        row.append(el("p", "💵 " + listing.price + "₽", "market-price"));
+        row.append(btn("Купить", async () => {
+          await api("market/" + listing.id + "/buy", {});
+          sounds.cash();
+          box.close();
+          await refresh();
+          notice("🏪 Предмет куплен!");
         }, "cash-btn"));
         c.append(row);
       }
@@ -796,6 +926,10 @@
           row.append(el("strong", e.title), el("p", e.description, "muted"));
           if (e.cash > 0) row.append(el("p", "Награда: 💵 " + e.cash + "₽", "cash-reward"));
           if (e.hearts > 0) row.append(el("p", "Бонус: ❤️ " + e.hearts, "hearts-reward"));
+          if (e.items && Object.keys(e.items).length > 0) {
+            const itemsText = Object.entries(e.items).map(([id, qty]) => ITEMS[id]?.name || id + " x" + qty).join(", ");
+            row.append(el("p", "🎁 Предметы: " + itemsText, "cash-reward"));
+          }
           const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
           row.append(timerEl);
           if (e.claimed_by === state.me.id) {
@@ -805,6 +939,7 @@
               const result = await api("events/" + e.id + "/claim", {});
               sounds.complete();
               handleNewAchievements(result);
+              if (result.items_found) handleItemsFound(result.items_found);
               box.close();
               await refresh();
               let msg = "🎉 Получено!";
@@ -997,7 +1132,9 @@
       $("dateTask").hidden = !isLoggedIn || !state.partner;
       $("buyBizBtn").hidden = !isLoggedIn;
       $("myBizBtn").hidden = !isLoggedIn;
-      $("shopBtn").hidden = !isLoggedIn;
+      $("inventoryBtn").hidden = !isLoggedIn;
+      $("craftBtn").hidden = !isLoggedIn;
+      $("marketBtn").hidden = !isLoggedIn;
       $("achievementsBtn").hidden = !isLoggedIn;
       $("leaderboardBtn").hidden = !isLoggedIn;
       $("eventsBtn").hidden = !isLoggedIn;
@@ -1145,6 +1282,10 @@
         row.append(el("strong", e.title), el("p", e.description, "muted"));
         if (e.cash > 0) row.append(el("p", "💵 " + e.cash + "₽", "cash-reward"));
         if (e.hearts > 0) row.append(el("p", "❤️ " + e.hearts, "hearts-reward"));
+        if (e.items && Object.keys(e.items).length > 0) {
+          const itemsText = Object.entries(e.items).map(([id, qty]) => ITEMS[id]?.name || id + " x" + qty).join(", ");
+          row.append(el("p", "🎁 Предметы: " + itemsText, "cash-reward"));
+        }
         const timerEl = el("p", "⏱️ Осталось: " + timeStr, "event-timer");
         row.append(timerEl);
         if (e.claimed_by === state.me.id) {
@@ -1154,6 +1295,7 @@
             const result = await api("events/" + e.id + "/claim", {});
             sounds.complete();
             handleNewAchievements(result);
+            if (result.items_found) handleItemsFound(result.items_found);
             box.close();
             await refresh();
             let msg = "🎉 Получено!";
@@ -1221,6 +1363,7 @@
         const result = await api("state");
         if (version !== refreshVersion) return;
         state = result;
+        inventory = result.inventory || [];
         if (!state.me) {
           $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("level-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
@@ -1228,7 +1371,6 @@
           $("account").textContent = "Войти"; return;
         }
         
-        // Проверка повышения уровня
         if (state.me.level > previousLevel) {
           sounds.levelup();
           notice(`🎉 Уровень повышен! Теперь ты ${state.me.level} уровня!`);
@@ -1264,7 +1406,9 @@
     $("dateTask").onclick = requireUser(startDateTask);
     $("buyBizBtn").onclick = requireUser(buyBizPanel);
     $("myBizBtn").onclick = requireUser(myBizPanel);
-    $("shopBtn").onclick = requireUser(shopPanel);
+    $("inventoryBtn").onclick = requireUser(inventoryPanel);
+    $("craftBtn").onclick = requireUser(craftPanel);
+    $("marketBtn").onclick = requireUser(marketPanel);
     $("achievementsBtn").onclick = requireUser(achievementsPanel);
     $("leaderboardBtn").onclick = requireUser(leaderboardPanel);
     $("eventsBtn").onclick = requireUser(eventsPanel);
