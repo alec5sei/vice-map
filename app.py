@@ -2,6 +2,7 @@ import os
 import secrets
 import time
 import random
+import json
 from functools import wraps
 from math import isfinite, radians, cos, sin, asin, sqrt
 from pathlib import Path
@@ -86,6 +87,8 @@ ITEMS = {
     "meat": {"name": "🍖 Мясо", "type": "food", "description": "Восстанавливает 40 энергии", "energy": 40},
     "medkit": {"name": "💊 Аптечка", "type": "medicine", "description": "Восстанавливает 50 HP"},
     "key": {"name": "🗝️ Ключ", "type": "key", "description": "Открывает сундуки"},
+    "artifact": {"name": "🔮 Артефакт", "type": "quest", "description": "Загадочный предмет из старого мира"},
+    "map_piece": {"name": "🗺️ Фрагмент карты", "type": "quest", "description": "Часть карты сокровищ"},
 }
 
 RECIPES = {
@@ -93,6 +96,107 @@ RECIPES = {
     "saw": {"name": "🪚 Пила", "ingredients": {"metal": 1, "wood": 2}, "result": 1},
     "bread": {"name": "🍞 Хлеб", "ingredients": {"wood": 1}, "result": 2},
     "medkit": {"name": "💊 Аптечка", "ingredients": {"metal": 1, "stone": 1}, "result": 1},
+}
+
+STORY_CHAPTERS = [
+    {
+        "id": "chapter_1",
+        "title": "🌅 Глава 1: Пробуждение",
+        "description": "Ты очнулся в заброшенном городе. Старик у костра говорит, что знает тебя...",
+        "npc": "old_man",
+        "dialogue": [
+            {"speaker": "old_man", "text": "Эй, ты! Наконец-то очнулся. Я ждал тебя три дня."},
+            {"speaker": "old_man", "text": "Мир изменился. Города опустели. Но есть надежда."},
+            {"speaker": "old_man", "text": "Найди 3 фрагмента карты. Они у разных торговцев."},
+        ],
+        "objectives": [
+            {"type": "collect", "item": "map_piece", "count": 3, "description": "Собери 3 фрагмента карты"},
+        ],
+        "reward_cash": 500,
+        "reward_hearts": 5,
+        "reward_xp": 200,
+        "reward_items": {"artifact": 1},
+    },
+    {
+        "id": "chapter_2",
+        "title": "🤝 Глава 2: Первый контакт",
+        "description": "Торговец в северном городе готов обменять фрагмент карты на редкий ресурс.",
+        "npc": "trader",
+        "dialogue": [
+            {"speaker": "trader", "text": "Приветствую, путник. У меня есть то, что тебе нужно."},
+            {"speaker": "trader", "text": "Но просто так не отдам. Принеси мне 5 металла."},
+        ],
+        "objectives": [
+            {"type": "collect", "item": "metal", "count": 5, "description": "Принеси 5 металла торговцу"},
+        ],
+        "reward_cash": 1000,
+        "reward_hearts": 10,
+        "reward_xp": 300,
+        "reward_items": {"map_piece": 1},
+    },
+    {
+        "id": "chapter_3",
+        "title": "🔮 Глава 3: Тайна старого мира",
+        "description": "Таинственный незнакомец предлагает сделку: артефакт в обмен на услугу.",
+        "npc": "stranger",
+        "dialogue": [
+            {"speaker": "stranger", "text": "Тсс... Не оборачивайся. Я знаю, зачем ты здесь."},
+            {"speaker": "stranger", "text": "Выполни одно задание — доставь посылку на юг. Тогда поговорим."},
+        ],
+        "objectives": [
+            {"type": "task", "task_type": "delivery", "count": 1, "description": "Выполни 1 задание на доставку"},
+        ],
+        "reward_cash": 2000,
+        "reward_hearts": 15,
+        "reward_xp": 500,
+        "reward_items": {"artifact": 1},
+    },
+    {
+        "id": "chapter_4",
+        "title": "⚖️ Глава 4: Выбор пути",
+        "description": "Два лидера предлагают разные пути. Выбери wisely.",
+        "npc": "leader",
+        "dialogue": [
+            {"speaker": "leader", "text": "Мир можно восстановить двумя путями."},
+            {"speaker": "leader", "text": "Путь силы — собери 10000₽. Путь мудрости — достигни 10 уровня."},
+        ],
+        "objectives": [
+            {"type": "choice", "options": [
+                {"id": "power", "description": "Путь силы: накопи 10000₽", "check": "cash", "value": 10000},
+                {"id": "wisdom", "description": "Путь мудрости: достигни 10 уровня", "check": "level", "value": 10},
+            ]},
+        ],
+        "reward_cash": 5000,
+        "reward_hearts": 25,
+        "reward_xp": 1000,
+        "reward_items": {"artifact": 2},
+    },
+    {
+        "id": "chapter_5",
+        "title": "👑 Глава 5: Финал",
+        "description": "Все артефакты собраны. Время изменить мир.",
+        "npc": "old_man",
+        "dialogue": [
+            {"speaker": "old_man", "text": "Ты справился. Артефакты в твоих руках."},
+            {"speaker": "old_man", "text": "Используй их мудро. Мир зависит от тебя."},
+            {"speaker": "old_man", "text": "Поздравляю! Ты прошёл сюжетную линию!"},
+        ],
+        "objectives": [
+            {"type": "collect", "item": "artifact", "count": 4, "description": "Собери 4 артефакта"},
+        ],
+        "reward_cash": 10000,
+        "reward_hearts": 50,
+        "reward_xp": 2000,
+        "reward_items": {},
+        "final": True,
+    },
+]
+
+NPC_INFO = {
+    "old_man": {"name": "👴 Старик", "location": "Центр города", "avatar": "👴"},
+    "trader": {"name": "🧔 Торговец", "location": "Северный рынок", "avatar": "🧔"},
+    "stranger": {"name": "🕵️ Незнакомец", "location": "Тёмный переулок", "avatar": "🕵️"},
+    "leader": {"name": "👑 Лидер", "location": "Ратуша", "avatar": "👑"},
 }
 
 
@@ -177,7 +281,8 @@ def init_db():
                 tasks_done INTEGER NOT NULL DEFAULT 0,
                 events_claimed INTEGER NOT NULL DEFAULT 0,
                 dates_done INTEGER NOT NULL DEFAULT 0,
-                businesses_owned INTEGER NOT NULL DEFAULT 0
+                businesses_owned INTEGER NOT NULL DEFAULT 0,
+                deliveries_done INTEGER NOT NULL DEFAULT 0
             )
         """)
         conn.commit()
@@ -191,25 +296,14 @@ def init_db():
         """)
         conn.commit()
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS coop_tasks (
-                id SERIAL PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id),
-                title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
-                location_lat REAL NOT NULL, location_lng REAL NOT NULL,
-                deadline INTEGER NOT NULL,
-                reward_cash INTEGER NOT NULL DEFAULT 0,
-                reward_hearts INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active'
-            )
-        """)
-        conn.commit()
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS coop_task_participants (
-                task_id INTEGER NOT NULL REFERENCES coop_tasks(id),
+            CREATE TABLE IF NOT EXISTS story_progress (
                 user_id INTEGER NOT NULL REFERENCES users(id),
-                status TEXT NOT NULL DEFAULT 'pending',
+                chapter_id TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'locked',
+                choice TEXT,
+                started_at INTEGER,
                 completed_at INTEGER,
-                PRIMARY KEY (task_id, user_id)
+                PRIMARY KEY (user_id, chapter_id)
             )
         """)
         conn.commit()
@@ -224,6 +318,7 @@ def init_db():
             "ALTER TABLE tasks ADD COLUMN reward TEXT NOT NULL DEFAULT ''",
             "ALTER TABLE tasks ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'",
             "ALTER TABLE random_events ADD COLUMN cash INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE user_stats ADD COLUMN deliveries_done INTEGER NOT NULL DEFAULT 0",
         ]
         for col_sql in migrations:
             try:
@@ -241,10 +336,9 @@ def init_db():
             CREATE TABLE IF NOT EXISTS businesses (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL, income INTEGER NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, purchased_at INTEGER NOT NULL, last_collect INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS inventory (user_id INTEGER NOT NULL REFERENCES users(id), item_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, item_id));
             CREATE TABLE IF NOT EXISTS market (id INTEGER PRIMARY KEY, seller_id INTEGER NOT NULL REFERENCES users(id), item_id TEXT NOT NULL, quantity INTEGER NOT NULL, price INTEGER NOT NULL, created_at INTEGER NOT NULL);
-            CREATE TABLE IF NOT EXISTS user_stats (user_id INTEGER PRIMARY KEY REFERENCES users(id), tasks_done INTEGER NOT NULL DEFAULT 0, events_claimed INTEGER NOT NULL DEFAULT 0, dates_done INTEGER NOT NULL DEFAULT 0, businesses_owned INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS user_stats (user_id INTEGER PRIMARY KEY REFERENCES users(id), tasks_done INTEGER NOT NULL DEFAULT 0, events_claimed INTEGER NOT NULL DEFAULT 0, dates_done INTEGER NOT NULL DEFAULT 0, businesses_owned INTEGER NOT NULL DEFAULT 0, deliveries_done INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL REFERENCES users(id), achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (user_id, achievement_id));
-            CREATE TABLE IF NOT EXISTS coop_tasks (id INTEGER PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', location_lat REAL NOT NULL, location_lng REAL NOT NULL, deadline INTEGER NOT NULL, reward_cash INTEGER NOT NULL DEFAULT 0, reward_hearts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active');
-            CREATE TABLE IF NOT EXISTS coop_task_participants (task_id INTEGER NOT NULL REFERENCES coop_tasks(id), user_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL DEFAULT 'pending', completed_at INTEGER, PRIMARY KEY (task_id, user_id));
+            CREATE TABLE IF NOT EXISTS story_progress (user_id INTEGER NOT NULL REFERENCES users(id), chapter_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'locked', choice TEXT, started_at INTEGER, completed_at INTEGER, PRIMARY KEY (user_id, chapter_id));
         """)
 
 
@@ -458,6 +552,7 @@ def register():
             )
             row = cur.fetchone()
             uid = row["id"]
+            cur.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(%s, 'chapter_1', 'available', %s)", (uid, int(time.time())))
             conn.commit()
             cur.close()
         else:
@@ -466,6 +561,7 @@ def register():
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             uid = cur.lastrowid
+            conn.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(?, 'chapter_1', 'available', ?)", (uid, int(time.time())))
             conn.commit()
     except Exception as e:
         if "unique" in str(e).lower() or "duplicate" in str(e).lower():
@@ -822,6 +918,8 @@ def create_task():
             """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
             cur.close()
+            if task_type == "delivery":
+                inc_stat(uid, "deliveries_done")
         else:
             friend = conn.execute("""
                 SELECT 1 FROM friendships WHERE a=? AND b=? AND accepted=1
@@ -833,6 +931,8 @@ def create_task():
                 VALUES(?,?,?,?,?,?,?,?,?,'pending')
             """, (uid, assignee, task_type, title, hearts, cash, reward_str, lat, lng))
             conn.commit()
+            if task_type == "delivery":
+                inc_stat(uid, "deliveries_done")
     return jsonify(ok=True)
 
 
@@ -1556,206 +1656,235 @@ def get_items():
     return jsonify(items=result)
 
 
-@app.post("/api/coop-tasks")
+@app.get("/api/story/chapters")
 @auth
-def create_coop_task():
+def get_story_chapters():
     uid = session["uid"]
-    title = text_field("title", 1, 180, "Название")
-    description = request.json.get("description", "")
-    lat = request.json.get("lat")
-    lng = request.json.get("lng")
-    deadline = request.json.get("deadline")
-    reward_cash = request.json.get("reward_cash", 0)
-    reward_hearts = request.json.get("reward_hearts", 0)
-    participants = request.json.get("participants", [])
-    
-    if type(lat) not in (float, int) or type(lng) not in (float, int):
-        abort(400, "Некорректные координаты")
-    if type(deadline) is not int or deadline <= int(time.time()):
-        abort(400, "Неверный дедлайн")
-    if type(reward_cash) is not int or reward_cash < 0:
-        reward_cash = 0
-    if type(reward_hearts) is not int or reward_hearts < 0:
-        reward_hearts = 0
-    if not isinstance(participants, list) or len(participants) == 0:
-        abort(400, "Выберите хотя бы одного участника")
-    
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("""
-            INSERT INTO coop_tasks(creator_id, title, description, location_lat, location_lng, deadline, reward_cash, reward_hearts, created_at)
-            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
-        """, (uid, title, description, lat, lng, deadline, reward_cash, reward_hearts, int(time.time())))
-        task_id = cur.fetchone()["id"]
-        for p_id in participants:
-            if p_id != uid:
-                cur.execute("""
-                    INSERT INTO coop_task_participants(task_id, user_id, status)
-                    VALUES(%s, %s, 'pending')
-                """, (task_id, p_id))
-        conn.commit()
+        cur.execute("SELECT chapter_id, status, choice, started_at, completed_at FROM story_progress WHERE user_id = %s", (uid,))
+        progress = {r["chapter_id"]: dict(r) for r in cur.fetchall()}
         cur.close()
     else:
-        cur = conn.execute("""
-            INSERT INTO coop_tasks(creator_id, title, description, location_lat, location_lng, deadline, reward_cash, reward_hearts, created_at)
-            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (uid, title, description, lat, lng, deadline, reward_cash, reward_hearts, int(time.time())))
-        task_id = cur.lastrowid
-        for p_id in participants:
-            if p_id != uid:
-                conn.execute("""
-                    INSERT INTO coop_task_participants(task_id, user_id, status)
-                    VALUES(?, ?, 'pending')
-                """, (task_id, p_id))
-        conn.commit()
-    return jsonify(ok=True, task_id=task_id)
+        rows = conn.execute("SELECT chapter_id, status, choice, started_at, completed_at FROM story_progress WHERE user_id = ?", (uid,)).fetchall()
+        progress = {r["chapter_id"]: dict(r) for r in rows}
+    result = []
+    for i, chapter in enumerate(STORY_CHAPTERS):
+        row = dict(chapter)
+        row["index"] = i + 1
+        prog = progress.get(chapter["id"], {"status": "locked"})
+        row["status"] = prog["status"]
+        row["choice"] = prog.get("choice")
+        row["started_at"] = prog.get("started_at")
+        row["completed_at"] = prog.get("completed_at")
+        row["npc_info"] = NPC_INFO.get(chapter["npc"], {})
+        result.append(row)
+    return jsonify(chapters=result)
 
 
-@app.get("/api/coop-tasks")
+@app.post("/api/story/<chapter_id>/start")
 @auth
-def get_coop_tasks():
+def start_story_chapter(chapter_id):
     uid = session["uid"]
+    chapter = next((c for c in STORY_CHAPTERS if c["id"] == chapter_id), None)
+    if not chapter:
+        abort(404, "Глава не найдена")
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("""
-            SELECT ct.*, u.name AS creator_name
-            FROM coop_tasks ct
-            JOIN users u ON u.id = ct.creator_id
-            WHERE ct.creator_id = %s OR ct.id IN (
-                SELECT task_id FROM coop_task_participants WHERE user_id = %s
-            )
-            ORDER BY ct.deadline ASC
-        """, (uid, uid))
-        tasks = cur.fetchall()
-        result = []
-        for t in tasks:
-            row = dict(t)
-            cur.execute("""
-                SELECT ctp.user_id, ctp.status, ctp.completed_at, u.name
-                FROM coop_task_participants ctp
-                JOIN users u ON u.id = ctp.user_id
-                WHERE ctp.task_id = %s
-            """, (t["id"],))
-            participants = [dict(p) for p in cur.fetchall()]
-            row["participants"] = participants
-            result.append(row)
-        cur.close()
-    else:
-        tasks = conn.execute("""
-            SELECT ct.*, u.name AS creator_name
-            FROM coop_tasks ct
-            JOIN users u ON u.id = ct.creator_id
-            WHERE ct.creator_id = ? OR ct.id IN (
-                SELECT task_id FROM coop_task_participants WHERE user_id = ?
-            )
-            ORDER BY ct.deadline ASC
-        """, (uid, uid)).fetchall()
-        result = []
-        for t in tasks:
-            row = dict(t)
-            participants = conn.execute("""
-                SELECT ctp.user_id, ctp.status, ctp.completed_at, u.name
-                FROM coop_task_participants ctp
-                JOIN users u ON u.id = ctp.user_id
-                WHERE ctp.task_id = ?
-            """, (t["id"],)).fetchall()
-            row["participants"] = [dict(p) for p in participants]
-            result.append(row)
-    return jsonify(tasks=result)
-
-
-@app.post("/api/coop-tasks/<int:task_id>/accept")
-@auth
-def accept_coop_task(task_id):
-    uid = session["uid"]
-    conn = db()
-    if USE_POSTGRES:
-        cur = conn.cursor()
-        cur.execute("SELECT status FROM coop_task_participants WHERE task_id = %s AND user_id = %s", (task_id, uid))
+        cur.execute("SELECT status FROM story_progress WHERE user_id = %s AND chapter_id = %s", (uid, chapter_id))
         row = cur.fetchone()
         if not row:
+            cur.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(%s, %s, 'active', %s)", (uid, chapter_id, int(time.time())))
+        elif row["status"] == "locked":
+            cur.execute("UPDATE story_progress SET status = 'active', started_at = %s WHERE user_id = %s AND chapter_id = %s", (int(time.time()), uid, chapter_id))
+        else:
             cur.close()
-            abort(404, "Вы не участник этого задания")
-        if row["status"] != "pending":
-            cur.close()
-            abort(400, "Задание уже принято или выполнено")
-        cur.execute("UPDATE coop_task_participants SET status = 'accepted' WHERE task_id = %s AND user_id = %s", (task_id, uid))
+            abort(400, "Глава уже начата или завершена")
         conn.commit()
         cur.close()
     else:
-        row = conn.execute("SELECT status FROM coop_task_participants WHERE task_id = ? AND user_id = ?", (task_id, uid)).fetchone()
+        row = conn.execute("SELECT status FROM story_progress WHERE user_id = ? AND chapter_id = ?", (uid, chapter_id)).fetchone()
         if not row:
-            abort(404, "Вы не участник этого задания")
-        if row["status"] != "pending":
-            abort(400, "Задание уже принято или выполнено")
-        conn.execute("UPDATE coop_task_participants SET status = 'accepted' WHERE task_id = ? AND user_id = ?", (task_id, uid))
+            conn.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(?, ?, 'active', ?)", (uid, chapter_id, int(time.time())))
+        elif row["status"] == "locked":
+            conn.execute("UPDATE story_progress SET status = 'active', started_at = ? WHERE user_id = ? AND chapter_id = ?", (int(time.time()), uid, chapter_id))
+        else:
+            abort(400, "Глава уже начата или завершена")
         conn.commit()
     return jsonify(ok=True)
 
 
-@app.post("/api/coop-tasks/<int:task_id>/complete")
+@app.post("/api/story/<chapter_id>/complete")
 @auth
-def complete_coop_task(task_id):
+def complete_story_chapter(chapter_id):
     uid = session["uid"]
+    chapter = next((c for c in STORY_CHAPTERS if c["id"] == chapter_id), None)
+    if not chapter:
+        abort(404, "Глава не найдена")
     conn = db()
-    now = int(time.time())
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT * FROM coop_tasks WHERE id = %s", (task_id,))
-        task = cur.fetchone()
-        if not task:
+        cur.execute("SELECT status, choice FROM story_progress WHERE user_id = %s AND chapter_id = %s", (uid, chapter_id))
+        prog = cur.fetchone()
+        if not prog or prog["status"] != "active":
             cur.close()
-            abort(404, "Задание не найдено")
-        if task["deadline"] < now:
+            abort(400, "Глава не активна")
+        if not check_chapter_objectives(uid, chapter, prog.get("choice")):
             cur.close()
-            abort(400, "Время вышло")
-        cur.execute("SELECT status FROM coop_task_participants WHERE task_id = %s AND user_id = %s", (task_id, uid))
-        row = cur.fetchone()
-        if not row or row["status"] != "accepted":
-            cur.close()
-            abort(400, "Вы не приняли задание")
-        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
-        me = cur.fetchone()
-        if not me or not me["lat"] or not me["lng"]:
-            cur.close()
-            abort(400, "Нужно опубликовать позицию")
-        dist = distance_meters(me["lat"], me["lng"], task["location_lat"], task["location_lng"])
-        if dist > 100:
-            cur.close()
-            abort(400, "Вы слишком далеко от точки (" + str(int(dist)) + "м). Нужно < 100м")
-        cur.execute("UPDATE coop_task_participants SET status = 'completed', completed_at = %s WHERE task_id = %s AND user_id = %s", (now, task_id, uid))
-        if task["reward_cash"] > 0:
-            cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (task["reward_cash"], uid))
-        if task["reward_hearts"] > 0:
-            cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (task["reward_hearts"], uid))
-        add_xp(uid, 100)
+            abort(400, "Цели главы не выполнены")
+        cur.execute("UPDATE story_progress SET status = 'completed', completed_at = %s WHERE user_id = %s AND chapter_id = %s", (int(time.time()), uid, chapter_id))
+        if chapter["reward_cash"] > 0:
+            cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (chapter["reward_cash"], uid))
+        if chapter["reward_hearts"] > 0:
+            cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (chapter["reward_hearts"], uid))
+        if chapter["reward_xp"] > 0:
+            cur.execute("UPDATE users SET xp = xp + %s WHERE id = %s", (chapter["reward_xp"], uid))
+        for item_id, qty in chapter.get("reward_items", {}).items():
+            add_to_inventory(uid, item_id, qty)
+        next_chapter = get_next_chapter(chapter_id)
+        if next_chapter:
+            cur.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(%s, %s, 'available', %s) ON CONFLICT (user_id, chapter_id) DO UPDATE SET status = 'available'", (uid, next_chapter, int(time.time())))
         conn.commit()
         cur.close()
     else:
-        task = conn.execute("SELECT * FROM coop_tasks WHERE id = ?", (task_id,)).fetchone()
-        if not task:
-            abort(404, "Задание не найдено")
-        if task["deadline"] < now:
-            abort(400, "Время вышло")
-        row = conn.execute("SELECT status FROM coop_task_participants WHERE task_id = ? AND user_id = ?", (task_id, uid)).fetchone()
-        if not row or row["status"] != "accepted":
-            abort(400, "Вы не приняли задание")
-        me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
-        if not me or not me["lat"] or not me["lng"]:
-            abort(400, "Нужно опубликовать позицию")
-        dist = distance_meters(me["lat"], me["lng"], task["location_lat"], task["location_lng"])
-        if dist > 100:
-            abort(400, "Вы слишком далеко от точки (" + str(int(dist)) + "м). Нужно < 100м")
-        conn.execute("UPDATE coop_task_participants SET status = 'completed', completed_at = ? WHERE task_id = ? AND user_id = ?", (now, task_id, uid))
-        if task["reward_cash"] > 0:
-            conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (task["reward_cash"], uid))
-        if task["reward_hearts"] > 0:
-            conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (task["reward_hearts"], uid))
-        add_xp(uid, 100)
+        prog = conn.execute("SELECT status, choice FROM story_progress WHERE user_id = ? AND chapter_id = ?", (uid, chapter_id)).fetchone()
+        if not prog or prog["status"] != "active":
+            abort(400, "Глава не активна")
+        if not check_chapter_objectives(uid, chapter, prog.get("choice")):
+            abort(400, "Цели главы не выполнены")
+        conn.execute("UPDATE story_progress SET status = 'completed', completed_at = ? WHERE user_id = ? AND chapter_id = ?", (int(time.time()), uid, chapter_id))
+        if chapter["reward_cash"] > 0:
+            conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (chapter["reward_cash"], uid))
+        if chapter["reward_hearts"] > 0:
+            conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (chapter["reward_hearts"], uid))
+        if chapter["reward_xp"] > 0:
+            conn.execute("UPDATE users SET xp = xp + ? WHERE id = ?", (chapter["reward_xp"], uid))
+        for item_id, qty in chapter.get("reward_items", {}).items():
+            add_to_inventory(uid, item_id, qty)
+        next_chapter = get_next_chapter(chapter_id)
+        if next_chapter:
+            existing = conn.execute("SELECT 1 FROM story_progress WHERE user_id = ? AND chapter_id = ?", (uid, next_chapter)).fetchone()
+            if existing:
+                conn.execute("UPDATE story_progress SET status = 'available' WHERE user_id = ? AND chapter_id = ?", (uid, next_chapter))
+            else:
+                conn.execute("INSERT INTO story_progress(user_id, chapter_id, status, started_at) VALUES(?, ?, 'available', ?)", (uid, next_chapter, int(time.time())))
+        conn.commit()
+    return jsonify(ok=True, rewards={
+        "cash": chapter["reward_cash"],
+        "hearts": chapter["reward_hearts"],
+        "xp": chapter["reward_xp"],
+        "items": chapter.get("reward_items", {}),
+    })
+
+
+@app.post("/api/story/<chapter_id>/choice")
+@auth
+def make_story_choice(chapter_id):
+    uid = session["uid"]
+    choice_id = request.json.get("choice")
+    if not choice_id:
+        abort(400, "Выбор не указан")
+    chapter = next((c for c in STORY_CHAPTERS if c["id"] == chapter_id), None)
+    if not chapter:
+        abort(404, "Глава не найдена")
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("UPDATE story_progress SET choice = %s WHERE user_id = %s AND chapter_id = %s", (choice_id, uid, chapter_id))
+        conn.commit()
+        cur.close()
+    else:
+        conn.execute("UPDATE story_progress SET choice = ? WHERE user_id = ? AND chapter_id = ?", (choice_id, uid, chapter_id))
         conn.commit()
     return jsonify(ok=True)
+
+
+def get_next_chapter(current_id):
+    for i, chapter in enumerate(STORY_CHAPTERS):
+        if chapter["id"] == current_id and i + 1 < len(STORY_CHAPTERS):
+            return STORY_CHAPTERS[i + 1]["id"]
+    return None
+
+
+def check_chapter_objectives(uid, chapter, choice=None):
+    conn = db()
+    for obj in chapter.get("objectives", []):
+        if obj["type"] == "collect":
+            inventory = get_inventory(uid)
+            if inventory.get(obj["item"], 0) < obj["count"]:
+                return False
+        elif obj["type"] == "task":
+            if USE_POSTGRES:
+                cur = conn.cursor()
+                cur.execute("SELECT " + obj["task_type"] + "_done FROM user_stats WHERE user_id = %s", (uid,))
+                row = cur.fetchone()
+                cur.close()
+                if not row or row.get(obj["task_type"] + "_done", 0) < obj["count"]:
+                    return False
+            else:
+                row = conn.execute("SELECT " + obj["task_type"] + "_done FROM user_stats WHERE user_id = ?", (uid,)).fetchone()
+                if not row or row[obj["task_type"] + "_done"] < obj["count"]:
+                    return False
+        elif obj["type"] == "choice":
+            if not choice:
+                return False
+            for opt in obj["options"]:
+                if opt["id"] == choice:
+                    if opt["check"] == "cash":
+                        if USE_POSTGRES:
+                            cur = conn.cursor()
+                            cur.execute("SELECT cash FROM users WHERE id = %s", (uid,))
+                            me = cur.fetchone()
+                            cur.close()
+                            if not me or me["cash"] < opt["value"]:
+                                return False
+                        else:
+                            me = conn.execute("SELECT cash FROM users WHERE id = ?", (uid,)).fetchone()
+                            if not me or me["cash"] < opt["value"]:
+                                return False
+                    elif opt["check"] == "level":
+                        if USE_POSTGRES:
+                            cur = conn.cursor()
+                            cur.execute("SELECT xp FROM users WHERE id = %s", (uid,))
+                            me = cur.fetchone()
+                            cur.close()
+                            if not me:
+                                return False
+                            level, _ = level_from_xp(me["xp"])
+                            if level < opt["value"]:
+                                return False
+                        else:
+                            me = conn.execute("SELECT xp FROM users WHERE id = ?", (uid,)).fetchone()
+                            if not me:
+                                return False
+                            level, _ = level_from_xp(me["xp"])
+                            if level < opt["value"]:
+                                return False
+                    break
+            else:
+                return False
+    return True
+
+
+@app.get("/api/npc/<npc_id>/dialogue")
+@auth
+def get_npc_dialogue(npc_id):
+    if npc_id not in NPC_INFO:
+        abort(404, "NPC не найден")
+    npc_chapters = [c for c in STORY_CHAPTERS if c["npc"] == npc_id]
+    result = {
+        "npc": NPC_INFO[npc_id],
+        "chapters": [],
+    }
+    for chapter in npc_chapters:
+        result["chapters"].append({
+            "id": chapter["id"],
+            "title": chapter["title"],
+            "dialogue": chapter["dialogue"],
+        })
+    return jsonify(result)
 
 
 if __name__ == "__main__":
