@@ -2,7 +2,6 @@ import os
 import secrets
 import time
 import random
-import json
 from functools import wraps
 from math import isfinite, radians, cos, sin, asin, sqrt
 from pathlib import Path
@@ -191,6 +190,29 @@ def init_db():
             )
         """)
         conn.commit()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS coop_tasks (
+                id SERIAL PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id),
+                title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                location_lat REAL NOT NULL, location_lng REAL NOT NULL,
+                deadline INTEGER NOT NULL,
+                reward_cash INTEGER NOT NULL DEFAULT 0,
+                reward_hearts INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'active'
+            )
+        """)
+        conn.commit()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS coop_task_participants (
+                task_id INTEGER NOT NULL REFERENCES coop_tasks(id),
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                status TEXT NOT NULL DEFAULT 'pending',
+                completed_at INTEGER,
+                PRIMARY KEY (task_id, user_id)
+            )
+        """)
+        conn.commit()
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN cash INTEGER NOT NULL DEFAULT 5000",
@@ -221,6 +243,8 @@ def init_db():
             CREATE TABLE IF NOT EXISTS market (id INTEGER PRIMARY KEY, seller_id INTEGER NOT NULL REFERENCES users(id), item_id TEXT NOT NULL, quantity INTEGER NOT NULL, price INTEGER NOT NULL, created_at INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS user_stats (user_id INTEGER PRIMARY KEY REFERENCES users(id), tasks_done INTEGER NOT NULL DEFAULT 0, events_claimed INTEGER NOT NULL DEFAULT 0, dates_done INTEGER NOT NULL DEFAULT 0, businesses_owned INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL REFERENCES users(id), achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (user_id, achievement_id));
+            CREATE TABLE IF NOT EXISTS coop_tasks (id INTEGER PRIMARY KEY, creator_id INTEGER NOT NULL REFERENCES users(id), title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', location_lat REAL NOT NULL, location_lng REAL NOT NULL, deadline INTEGER NOT NULL, reward_cash INTEGER NOT NULL DEFAULT 0, reward_hearts INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active');
+            CREATE TABLE IF NOT EXISTS coop_task_participants (task_id INTEGER NOT NULL REFERENCES coop_tasks(id), user_id INTEGER NOT NULL REFERENCES users(id), status TEXT NOT NULL DEFAULT 'pending', completed_at INTEGER, PRIMARY KEY (task_id, user_id));
         """)
 
 
@@ -1530,6 +1554,208 @@ def get_items():
         row["item_id"] = item_id
         result.append(row)
     return jsonify(items=result)
+
+
+@app.post("/api/coop-tasks")
+@auth
+def create_coop_task():
+    uid = session["uid"]
+    title = text_field("title", 1, 180, "Название")
+    description = request.json.get("description", "")
+    lat = request.json.get("lat")
+    lng = request.json.get("lng")
+    deadline = request.json.get("deadline")
+    reward_cash = request.json.get("reward_cash", 0)
+    reward_hearts = request.json.get("reward_hearts", 0)
+    participants = request.json.get("participants", [])
+    
+    if type(lat) not in (float, int) or type(lng) not in (float, int):
+        abort(400, "Некорректные координаты")
+    if type(deadline) is not int or deadline <= int(time.time()):
+        abort(400, "Неверный дедлайн")
+    if type(reward_cash) is not int or reward_cash < 0:
+        reward_cash = 0
+    if type(reward_hearts) is not int or reward_hearts < 0:
+        reward_hearts = 0
+    if not isinstance(participants, list) or len(participants) == 0:
+        abort(400, "Выберите хотя бы одного участника")
+    
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO coop_tasks(creator_id, title, description, location_lat, location_lng, deadline, reward_cash, reward_hearts, created_at)
+            VALUES(%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
+        """, (uid, title, description, lat, lng, deadline, reward_cash, reward_hearts, int(time.time())))
+        task_id = cur.fetchone()["id"]
+        for p_id in participants:
+            if p_id != uid:
+                cur.execute("""
+                    INSERT INTO coop_task_participants(task_id, user_id, status)
+                    VALUES(%s, %s, 'pending')
+                """, (task_id, p_id))
+        conn.commit()
+        cur.close()
+    else:
+        cur = conn.execute("""
+            INSERT INTO coop_tasks(creator_id, title, description, location_lat, location_lng, deadline, reward_cash, reward_hearts, created_at)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (uid, title, description, lat, lng, deadline, reward_cash, reward_hearts, int(time.time())))
+        task_id = cur.lastrowid
+        for p_id in participants:
+            if p_id != uid:
+                conn.execute("""
+                    INSERT INTO coop_task_participants(task_id, user_id, status)
+                    VALUES(?, ?, 'pending')
+                """, (task_id, p_id))
+        conn.commit()
+    return jsonify(ok=True, task_id=task_id)
+
+
+@app.get("/api/coop-tasks")
+@auth
+def get_coop_tasks():
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT ct.*, u.name AS creator_name
+            FROM coop_tasks ct
+            JOIN users u ON u.id = ct.creator_id
+            WHERE ct.creator_id = %s OR ct.id IN (
+                SELECT task_id FROM coop_task_participants WHERE user_id = %s
+            )
+            ORDER BY ct.deadline ASC
+        """, (uid, uid))
+        tasks = cur.fetchall()
+        result = []
+        for t in tasks:
+            row = dict(t)
+            cur.execute("""
+                SELECT ctp.user_id, ctp.status, ctp.completed_at, u.name
+                FROM coop_task_participants ctp
+                JOIN users u ON u.id = ctp.user_id
+                WHERE ctp.task_id = %s
+            """, (t["id"],))
+            participants = [dict(p) for p in cur.fetchall()]
+            row["participants"] = participants
+            result.append(row)
+        cur.close()
+    else:
+        tasks = conn.execute("""
+            SELECT ct.*, u.name AS creator_name
+            FROM coop_tasks ct
+            JOIN users u ON u.id = ct.creator_id
+            WHERE ct.creator_id = ? OR ct.id IN (
+                SELECT task_id FROM coop_task_participants WHERE user_id = ?
+            )
+            ORDER BY ct.deadline ASC
+        """, (uid, uid)).fetchall()
+        result = []
+        for t in tasks:
+            row = dict(t)
+            participants = conn.execute("""
+                SELECT ctp.user_id, ctp.status, ctp.completed_at, u.name
+                FROM coop_task_participants ctp
+                JOIN users u ON u.id = ctp.user_id
+                WHERE ctp.task_id = ?
+            """, (t["id"],)).fetchall()
+            row["participants"] = [dict(p) for p in participants]
+            result.append(row)
+    return jsonify(tasks=result)
+
+
+@app.post("/api/coop-tasks/<int:task_id>/accept")
+@auth
+def accept_coop_task(task_id):
+    uid = session["uid"]
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT status FROM coop_task_participants WHERE task_id = %s AND user_id = %s", (task_id, uid))
+        row = cur.fetchone()
+        if not row:
+            cur.close()
+            abort(404, "Вы не участник этого задания")
+        if row["status"] != "pending":
+            cur.close()
+            abort(400, "Задание уже принято или выполнено")
+        cur.execute("UPDATE coop_task_participants SET status = 'accepted' WHERE task_id = %s AND user_id = %s", (task_id, uid))
+        conn.commit()
+        cur.close()
+    else:
+        row = conn.execute("SELECT status FROM coop_task_participants WHERE task_id = ? AND user_id = ?", (task_id, uid)).fetchone()
+        if not row:
+            abort(404, "Вы не участник этого задания")
+        if row["status"] != "pending":
+            abort(400, "Задание уже принято или выполнено")
+        conn.execute("UPDATE coop_task_participants SET status = 'accepted' WHERE task_id = ? AND user_id = ?", (task_id, uid))
+        conn.commit()
+    return jsonify(ok=True)
+
+
+@app.post("/api/coop-tasks/<int:task_id>/complete")
+@auth
+def complete_coop_task(task_id):
+    uid = session["uid"]
+    conn = db()
+    now = int(time.time())
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT * FROM coop_tasks WHERE id = %s", (task_id,))
+        task = cur.fetchone()
+        if not task:
+            cur.close()
+            abort(404, "Задание не найдено")
+        if task["deadline"] < now:
+            cur.close()
+            abort(400, "Время вышло")
+        cur.execute("SELECT status FROM coop_task_participants WHERE task_id = %s AND user_id = %s", (task_id, uid))
+        row = cur.fetchone()
+        if not row or row["status"] != "accepted":
+            cur.close()
+            abort(400, "Вы не приняли задание")
+        cur.execute("SELECT lat, lng FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        if not me or not me["lat"] or not me["lng"]:
+            cur.close()
+            abort(400, "Нужно опубликовать позицию")
+        dist = distance_meters(me["lat"], me["lng"], task["location_lat"], task["location_lng"])
+        if dist > 100:
+            cur.close()
+            abort(400, "Вы слишком далеко от точки (" + str(int(dist)) + "м). Нужно < 100м")
+        cur.execute("UPDATE coop_task_participants SET status = 'completed', completed_at = %s WHERE task_id = %s AND user_id = %s", (now, task_id, uid))
+        if task["reward_cash"] > 0:
+            cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (task["reward_cash"], uid))
+        if task["reward_hearts"] > 0:
+            cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (task["reward_hearts"], uid))
+        add_xp(uid, 100)
+        conn.commit()
+        cur.close()
+    else:
+        task = conn.execute("SELECT * FROM coop_tasks WHERE id = ?", (task_id,)).fetchone()
+        if not task:
+            abort(404, "Задание не найдено")
+        if task["deadline"] < now:
+            abort(400, "Время вышло")
+        row = conn.execute("SELECT status FROM coop_task_participants WHERE task_id = ? AND user_id = ?", (task_id, uid)).fetchone()
+        if not row or row["status"] != "accepted":
+            abort(400, "Вы не приняли задание")
+        me = conn.execute("SELECT lat, lng FROM users WHERE id = ?", (uid,)).fetchone()
+        if not me or not me["lat"] or not me["lng"]:
+            abort(400, "Нужно опубликовать позицию")
+        dist = distance_meters(me["lat"], me["lng"], task["location_lat"], task["location_lng"])
+        if dist > 100:
+            abort(400, "Вы слишком далеко от точки (" + str(int(dist)) + "м). Нужно < 100м")
+        conn.execute("UPDATE coop_task_participants SET status = 'completed', completed_at = ? WHERE task_id = ? AND user_id = ?", (now, task_id, uid))
+        if task["reward_cash"] > 0:
+            conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (task["reward_cash"], uid))
+        if task["reward_hearts"] > 0:
+            conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (task["reward_hearts"], uid))
+        add_xp(uid, 100)
+        conn.commit()
+    return jsonify(ok=True)
 
 
 if __name__ == "__main__":
