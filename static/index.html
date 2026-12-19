@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>WORLD MISSIONS</title>
+  <title>World Missions</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -17,6 +17,7 @@
       --neon-green: #39ff14;
       --neon-red: #ff3366;
       --neon-cash: #00ff88;
+      --neon-xp: #00bfff;
       --panel: #0a0514;
       --line: #2a1540;
     }
@@ -30,7 +31,7 @@
     #who { margin-left: 5px; color: #fff; font-weight: 600; text-shadow: 0 0 8px var(--neon-mint); }
     #hearts-display { margin-left: 8px; color: var(--neon-pink); font-weight: 700; text-shadow: 0 0 8px var(--neon-pink); font-size: 16px; }
     #cash-display { margin-left: 8px; color: var(--neon-cash); font-weight: 700; text-shadow: 0 0 8px var(--neon-cash); font-size: 16px; }
-    #energy-display { margin-left: 8px; color: #ffeb3b; font-weight: 700; text-shadow: 0 0 8px #ffeb3b; font-size: 16px; }
+    #level-display { margin-left: 8px; color: var(--neon-xp); font-weight: 700; text-shadow: 0 0 8px var(--neon-xp); font-size: 14px; }
     #partner-display { margin-left: 8px; color: var(--neon-red); font-weight: 700; text-shadow: 0 0 8px var(--neon-red); font-size: 14px; }
     #bonus-display { margin-left: 8px; color: var(--neon-yellow); font-weight: 700; text-shadow: 0 0 8px var(--neon-yellow); font-size: 13px; }
     #controls { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -116,14 +117,31 @@
     .biz-option .price { font-size: 11px; color: var(--neon-cash); }
     .menu-toggle { background: var(--neon-pink); color: #fff; border-color: var(--neon-pink); font-weight: 700; padding: 8px 12px; }
     .menu-toggle:hover { background: #ff4da6; }
-    .menu-dropdown { position: absolute; top: 100%; left: 0; margin-top: 5px; background: rgba(10, 5, 20, 0.95); border: 2px solid var(--neon-pink); border-radius: 10px; padding: 8px; display: none; flex-direction: column; gap: 6px; min-width: 180px; box-shadow: 0 0 20px rgba(255, 45, 149, 0.5); z-index: 700; }
+    .menu-dropdown { position: absolute; top: 100%; left: 0; margin-top: 5px; background: rgba(10, 5, 20, 0.95); border: 2px solid var(--neon-pink); border-radius: 10px; padding: 8px; display: none; flex-direction: column; gap: 6px; min-width: 180px; box-shadow: 0 0 20px rgba(255, 45, 149, 0.5); z-index: 700; max-height: 70vh; overflow-y: auto; }
     .menu-dropdown.open { display: flex; }
     .menu-dropdown button { width: 100%; text-align: left; }
     .controls-wrapper { position: relative; margin-top: 7px; }
-    .energy-bar { width: 100%; height: 20px; background: rgba(0,0,0,0.5); border-radius: 10px; overflow: hidden; margin: 8px 0; }
-    .energy-fill { height: 100%; background: linear-gradient(90deg, #ffeb3b, #ff9800); transition: width 0.3s; }
-    .shop-item { background: rgba(0,255,136,0.1); border: 2px solid var(--neon-cash); border-radius: 10px; padding: 12px; margin: 8px 0; }
-    .shop-item h4 { margin: 0 0 8px; color: var(--neon-cash); font-size: 16px; }
+    
+    /* Новые стили для XP, достижений и рейтинга */
+    .xp-bar-container { width: 100%; height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+    .xp-bar-fill { height: 100%; background: linear-gradient(90deg, var(--neon-xp), var(--neon-mint)); transition: width 0.5s ease; }
+    .achievement-item { background: rgba(0,0,0,0.4); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; display: flex; align-items: center; gap: 10px; }
+    .achievement-item.unlocked { border-color: var(--neon-yellow); background: rgba(255, 204, 0, 0.1); }
+    .achievement-icon { font-size: 24px; }
+    .achievement-info { flex: 1; }
+    .achievement-info strong { display: block; color: #fff; font-size: 14px; }
+    .achievement-info small { color: #b0a0c0; font-size: 12px; }
+    .achievement-reward { color: var(--neon-cash); font-size: 12px; font-weight: 700; }
+    .leaderboard-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+    .leaderboard-rank { font-weight: 900; font-size: 18px; color: var(--neon-yellow); width: 30px; text-align: center; }
+    .leaderboard-rank.top1 { color: #ffd700; text-shadow: 0 0 10px #ffd700; }
+    .leaderboard-rank.top2 { color: #c0c0c0; text-shadow: 0 0 10px #c0c0c0; }
+    .leaderboard-rank.top3 { color: #cd7f32; text-shadow: 0 0 10px #cd7f32; }
+    .leaderboard-info { flex: 1; }
+    .leaderboard-name { font-weight: 700; color: #fff; }
+    .leaderboard-stats { font-size: 12px; color: var(--neon-xp); }
+    .leaderboard-me { background: rgba(255, 45, 149, 0.15); border-radius: 6px; padding: 4px 8px; margin: 0 -8px; }
+
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -138,9 +156,9 @@
   <div id="hud">
     <div class="brand">WORLD <span>MISSIONS</span></div>
     <div id="who">Гость</div>
-    <div id="cash-display" hidden>💵 0₽</div>
+    <div id="level-display" hidden>⭐ Lv.1 · 0/500 XP</div>
+    <div id="cash-display" hidden>💵 5000₽</div>
     <div id="hearts-display" hidden>❤️ 0</div>
-    <div id="energy-display" hidden>⚡ 100/100</div>
     <div id="partner-display" hidden></div>
     <div id="bonus-display" hidden></div>
     <div class="controls-wrapper">
@@ -151,6 +169,8 @@
         <button id="buyBizBtn">🏪 Купить бизнес</button>
         <button id="myBizBtn">📊 Мои бизнесы</button>
         <button id="shopBtn">🛒 Магазин</button>
+        <button id="achievementsBtn">🎯 Достижения</button>
+        <button id="leaderboardBtn">🏆 Рейтинг</button>
         <button id="eventsBtn">🎲 События</button>
         <button id="tasksListBtn">📋 Задания</button>
         <button id="addFriend">➕ Добавить друга</button>
@@ -213,6 +233,7 @@
     let businesses = [];
     let pickingBiz = false;
     let selectedBizType = null;
+    let previousLevel = 1;
 
     const BUSINESS_TYPES = {
       kiosk: { title: "📰 Киоск", price: 500, income: 50 },
@@ -227,6 +248,21 @@
       pizza: { title: "🍕 Пицца", price: 150, energy: 40, description: "Сытная пицца" },
       energy_drink: { title: "🥤 Энергетик", price: 120, energy: 30, description: "Заряд энергии" },
       lunch: { title: "🍱 Обед", price: 300, energy: 70, description: "Полноценный обед" }
+    };
+
+    // Локальная карта достижений для уведомлений
+    const ACHIEVEMENTS_DATA = {
+      first_task: { name: "🎯 Первые шаги", reward: "100₽ + 1❤️" },
+      task_master: { name: "🏆 Мастер заданий", reward: "500₽ + 5❤️" },
+      first_biz: { name: "💼 Первый бизнес", reward: "200₽ + 2❤️" },
+      biz_collector: { name: "🏭 Коллекционер", reward: "1000₽ + 10❤️" },
+      tycoon: { name: "👑 Магнат", reward: "5000₽ + 25❤️" },
+      event_hunter: { name: "🎲 Охотник за событиями", reward: "300₽ + 3❤️" },
+      romantic: { name: "💖 Романтик", reward: "500₽ + 10❤️" },
+      rich: { name: "💰 Богач", reward: "500❤️" },
+      loved: { name: "❤️ Любимчик", reward: "500₽" },
+      level_5: { name: "⭐ Опытный", reward: "1000₽ + 10❤️" },
+      level_10: { name: "🌟 Ветеран", reward: "5000₽ + 25❤️" }
     };
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -253,7 +289,9 @@
       cash: () => { playTone(1200, 0.08, "sine"); setTimeout(() => playTone(1500, 0.15, "sine"), 80); },
       click: () => playTone(600, 0.05, "square", 0.08),
       partner: () => { playTone(523, 0.1, "sine"); setTimeout(() => playTone(659, 0.1, "sine"), 120); setTimeout(() => playTone(784, 0.15, "sine"), 240); },
-      event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); }
+      event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); },
+      achievement: () => { playTone(880, 0.1, "sine"); setTimeout(() => playTone(1100, 0.1, "sine"), 100); setTimeout(() => playTone(1320, 0.1, "sine"), 200); setTimeout(() => playTone(1760, 0.3, "sine"), 300); },
+      levelup: () => { playTone(440, 0.1, "square"); setTimeout(() => playTone(554, 0.1, "square"), 100); setTimeout(() => playTone(659, 0.1, "square"), 200); setTimeout(() => playTone(880, 0.3, "square"), 300); }
     };
 
     function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -295,6 +333,19 @@
       return data;
     }
 
+    // Обработка новых достижений от API
+    function handleNewAchievements(result) {
+      if (result && result.new_achievements && result.new_achievements.length > 0) {
+        result.new_achievements.forEach(achId => {
+          const ach = ACHIEVEMENTS_DATA[achId];
+          if (ach) {
+            sounds.achievement();
+            notice(`🏆 Достижение: ${ach.name}! (${ach.reward})`);
+          }
+        });
+      }
+    }
+
     function toggleMenu() {
       $("menuDropdown").classList.toggle("open");
     }
@@ -307,7 +358,7 @@
     });
 
     function authPanel() {
-      const c = panel("Вход в Vice Atlas");
+      const c = panel("Вход в World Missions");
       const name = field(c, "Ник игрока"); name.autocomplete = "username";
       const pwd = field(c, "Пароль", "password"); pwd.autocomplete = "current-password";
       const bar = el("div", undefined, "bar");
@@ -319,7 +370,7 @@
         await refresh();
       }, "");
       bar.append(b1, b2);
-      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Стартовый капитал: 100₽", "muted"));
+      c.append(bar, el("p", "Ник от 2 символов, пароль от 8. Стартовый капитал: 5000₽", "muted"));
     }
     function requireUser(action) { return () => { closeMenu(); state ? action() : authPanel(); }; }
     function stopPick() { picking = false; pickingBiz = false; $("pick").hidden = true; map.getContainer().style.cursor = ""; }
@@ -478,8 +529,8 @@
       selectedBizType = null;
       for (const [key, bt] of Object.entries(BUSINESS_TYPES)) {
         const opt = el("div", undefined, "biz-option");
-        const bizPrice = bt.price === 0 ? 'БЕСПЛАТНО' : bt.price + '₽';
-        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">' + bizPrice + ' · ' + bt.income + '₽/10мин</span>';
+        const priceText = bt.price === 0 ? 'БЕСПЛАТНО' : bt.price + '₽';
+        opt.innerHTML = '<span class="icon">' + bt.title + '</span><span class="label">' + bt.title.split(" ")[1] + '</span><span class="price">' + priceText + ' · ' + bt.income + '₽/10мин</span>';
         opt.onclick = () => {
           bizGrid.querySelectorAll(".biz-option").forEach(x => x.classList.remove("selected"));
           opt.classList.add("selected");
@@ -491,11 +542,12 @@
       c.append(bizGrid);
       c.append(btn("📍 Выбрать место на карте", () => {
         if (!selectedBizType) { notice("⚠️ Сначала выберите тип бизнеса!"); return; }
+        const bt = BUSINESS_TYPES[selectedBizType];
+        if (bt.price > 0 && state.me.cash < bt.price) { notice("⚠️ Недостаточно денег! Нужно " + bt.price + "₽"); return; }
         box.close();
         pickingBiz = true;
         picking = false;
         $("pick").hidden = false;
-        const bt = BUSINESS_TYPES[selectedBizType];
         $("pick").textContent = "Нажмите на карту для размещения: " + bt.title;
         map.getContainer().style.cursor = "crosshair";
       }, "cash-btn"));
@@ -523,6 +575,7 @@
           row.append(btn("💵 Собрать", async () => {
             const result = await api("businesses/" + b.id + "/collect", {});
             sounds.cash();
+            handleNewAchievements(result);
             box.close();
             await refresh();
             notice("💵 +" + result.income + "₽ собрано!");
@@ -540,7 +593,7 @@
         c.append(btn("💵 Собрать всё", async () => {
           for (const b of myBiz) {
             if (b.pending_income > 0) {
-              try { await api("businesses/" + b.id + "/collect", {}); } catch(e) {}
+              try { const r = await api("businesses/" + b.id + "/collect", {}); handleNewAchievements(r); } catch(e) {}
             }
           }
           sounds.cash();
@@ -563,6 +616,7 @@
         row.append(btn("Купить", async () => {
           const result = await api("shop/" + key + "/buy", {});
           sounds.cash();
+          handleNewAchievements(result);
           box.close();
           await refresh();
           notice("✅ Куплено! Энергия: " + result.energy);
@@ -671,8 +725,10 @@
       infoBox.innerHTML = '<h4>' + bt.title + '</h4><p>💵 Цена: ' + priceText + '</p><p>📈 Доход: ' + bt.income + '₽ / 10 мин</p>';
       c.append(infoBox);
       c.append(btn("🏪 Купить бизнес", async () => {
-        await api("businesses/0/buy", { type: selectedBizType, lat, lng });
-        box.close(); pickingBiz = false; sounds.cash(); await refresh(); notice("🏪 Бизнес куплен! " + bt.title);
+        const result = await api("businesses/0/buy", { type: selectedBizType, lat, lng });
+        sounds.cash();
+        handleNewAchievements(result);
+        box.close(); pickingBiz = false; await refresh(); notice("🏪 Бизнес куплен! " + bt.title);
       }, "cash-btn"));
     }
 
@@ -748,6 +804,7 @@
             row.append(btn("🎁 Забрать награду", async () => {
               const result = await api("events/" + e.id + "/claim", {});
               sounds.complete();
+              handleNewAchievements(result);
               box.close();
               await refresh();
               let msg = "🎉 Получено!";
@@ -772,6 +829,7 @@
               row.append(btn("💵 Собрать доход", async () => {
                 const result = await api("businesses/" + b.id + "/collect", {});
                 sounds.cash();
+                handleNewAchievements(result);
                 box.close();
                 await refresh();
                 notice("💵 +" + result.income + "₽ собрано!");
@@ -834,15 +892,17 @@
               }, "decline"));
               row.append(btn("✓ Отметить выполненным", async () => {
                 await api("tasks/" + t.id + "/done", {});
-                sounds.complete(); removeRoute(); await refresh(); notice("Готово. Автор проверит результат.");
+                sounds.complete(); removeRoute(); box.close(); await refresh(); notice("Готово. Автор проверит результат.");
               }, "primary"));
             }
           }
           if (t.status === "done" && t.owner === state.me.id) {
             row.append(btn("Подтвердить и убрать", async () => {
               if (!confirm("Подтвердить выполнение? Награда будет начислена исполнителю.")) return;
-              await api("tasks/" + t.id + "/remove", {});
-              sounds.complete(); await refresh();
+              const result = await api("tasks/" + t.id + "/remove", {});
+              sounds.complete();
+              handleNewAchievements(result);
+              await refresh();
             }));
           }
         }
@@ -916,14 +976,12 @@
         $("cash-display").textContent = "💵 " + state.me.cash + "₽";
         $("hearts-display").hidden = false;
         $("hearts-display").textContent = "❤️ " + state.me.hearts;
-        if (state.me.energy !== undefined) {
-          $("energy-display").hidden = false;
-          $("energy-display").textContent = "⚡ " + state.me.energy + "/" + state.me.max_energy;
-        }
+        $("level-display").hidden = false;
+        $("level-display").textContent = "⭐ Lv." + state.me.level + " · " + state.me.xp_in_level + "/" + state.me.xp_for_next + " XP";
       } else {
         $("cash-display").hidden = true;
         $("hearts-display").hidden = true;
-        $("energy-display").hidden = true;
+        $("level-display").hidden = true;
       }
       if (state.partner) { $("partner-display").hidden = false; $("partner-display").textContent = "💖 " + state.partner.name; }
       else { $("partner-display").hidden = true; }
@@ -940,6 +998,8 @@
       $("buyBizBtn").hidden = !isLoggedIn;
       $("myBizBtn").hidden = !isLoggedIn;
       $("shopBtn").hidden = !isLoggedIn;
+      $("achievementsBtn").hidden = !isLoggedIn;
+      $("leaderboardBtn").hidden = !isLoggedIn;
       $("eventsBtn").hidden = !isLoggedIn;
       $("tasksListBtn").hidden = !isLoggedIn;
       $("addFriend").hidden = !isLoggedIn;
@@ -1042,7 +1102,7 @@
                 btnBar.append(btn("🚫 Отказаться", async () => { if (!confirm("Отказаться от задания?")) return; await api("tasks/" + t.id + "/decline", {}); sounds.decline(); removeRoute(); box.close(); await refresh(); notice("Вы отказались"); }, "decline"));
               }
             }
-            if (t.status === "done" && t.owner === state.me.id) btnBar.append(btn("✓ Подтвердить", async () => { if (!confirm("Подтвердить выполнение?")) return; await api("tasks/" + t.id + "/remove", {}); sounds.complete(); box.close(); await refresh(); }));
+            if (t.status === "done" && t.owner === state.me.id) btnBar.append(btn("✓ Подтвердить", async () => { if (!confirm("Подтвердить выполнение?")) return; const r = await api("tasks/" + t.id + "/remove", {}); sounds.complete(); handleNewAchievements(r); box.close(); await refresh(); }));
             btnBar.append(btn("🗺️ На карте", () => { box.close(); map.setView([t.lat, t.lng], 15); const m = markers.get(pointKey(t)); if (m) m.marker.openPopup(); }));
             row.append(btnBar);
             c.append(row);
@@ -1093,6 +1153,7 @@
           row.append(btn("🎁 Забрать", async () => {
             const result = await api("events/" + e.id + "/claim", {});
             sounds.complete();
+            handleNewAchievements(result);
             box.close();
             await refresh();
             let msg = "🎉 Получено!";
@@ -1108,6 +1169,52 @@
       }
     }
 
+    function achievementsPanel() {
+      const c = panel("🎯 Достижения");
+      c.append(el("p", "Выполняйте задания и получайте награды!", "muted"));
+      apiGet("achievements").then(data => {
+        for (const ach of data.achievements) {
+          const row = el("div", undefined, "achievement-item" + (ach.earned ? " unlocked" : ""));
+          const icon = el("div", ach.earned ? "✅" : "🔒", "achievement-icon");
+          const info = el("div", undefined, "achievement-info");
+          info.append(el("strong", ach.name));
+          info.append(el("small", ach.description));
+          const reward = el("div", "🎁 " + (ach.reward_cash > 0 ? ach.reward_cash + "₽ " : "") + (ach.reward_hearts > 0 ? "+" + ach.reward_hearts + "❤️" : ""), "achievement-reward");
+          info.append(reward);
+          if (ach.earned) {
+            const date = new Date(ach.earned_at * 1000).toLocaleDateString("ru-RU");
+            info.append(el("small", "Получено: " + date));
+          }
+          row.append(icon, info);
+          c.append(row);
+        }
+      }).catch(e => {
+        c.append(el("p", "Ошибка загрузки: " + e.message, "error"));
+      });
+    }
+
+    function leaderboardPanel() {
+      const c = panel("🏆 Рейтинг игроков");
+      c.append(el("p", "Топ-50 игроков по опыту:", "muted"));
+      apiGet("leaderboard").then(data => {
+        if (data.leaderboard.length === 0) {
+          c.append(el("p", "Пока никто не играет.", "muted"));
+          return;
+        }
+        for (const player of data.leaderboard) {
+          const row = el("div", undefined, "leaderboard-row" + (player.id === state.me.id ? " leaderboard-me" : ""));
+          const rank = el("div", "#" + player.rank, "leaderboard-rank" + (player.rank === 1 ? " top1" : player.rank === 2 ? " top2" : player.rank === 3 ? " top3" : ""));
+          const info = el("div", undefined, "leaderboard-info");
+          info.append(el("div", player.name + (player.id === state.me.id ? " (Вы)" : ""), "leaderboard-name"));
+          info.append(el("div", "⭐ Lv." + player.level + " · " + player.xp + " XP", "leaderboard-stats"));
+          row.append(rank, info);
+          c.append(row);
+        }
+      }).catch(e => {
+        c.append(el("p", "Ошибка загрузки: " + e.message, "error"));
+      });
+    }
+
     async function refresh() {
       const version = ++refreshVersion;
       try {
@@ -1115,11 +1222,19 @@
         if (version !== refreshVersion) return;
         state = result;
         if (!state.me) {
-          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("energy-display").hidden = true;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("level-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; return;
         }
+        
+        // Проверка повышения уровня
+        if (state.me.level > previousLevel) {
+          sounds.levelup();
+          notice(`🎉 Уровень повышен! Теперь ты ${state.me.level} уровня!`);
+        }
+        previousLevel = state.me.level;
+        
         draw();
         if (!mapCenteredOnUser && state.me && state.me.lat !== null && state.me.lng !== null) {
           map.setView([state.me.lat, state.me.lng], 15); mapCenteredOnUser = true;
@@ -1133,8 +1248,8 @@
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
-          state = null; mapCenteredOnUser = false; lastPartnerNearby = false;
-          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("energy-display").hidden = true;
+          state = null; mapCenteredOnUser = false; lastPartnerNearby = false; previousLevel = 1;
+          $("who").textContent = "Гость"; $("cash-display").hidden = true; $("hearts-display").hidden = true; $("level-display").hidden = true;
           $("partner-display").hidden = true; $("bonus-display").hidden = true;
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; authPanel();
@@ -1150,6 +1265,8 @@
     $("buyBizBtn").onclick = requireUser(buyBizPanel);
     $("myBizBtn").onclick = requireUser(myBizPanel);
     $("shopBtn").onclick = requireUser(shopPanel);
+    $("achievementsBtn").onclick = requireUser(achievementsPanel);
+    $("leaderboardBtn").onclick = requireUser(leaderboardPanel);
     $("eventsBtn").onclick = requireUser(eventsPanel);
     $("tasksListBtn").onclick = requireUser(tasksListPanel);
     refresh();
