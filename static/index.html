@@ -76,6 +76,7 @@
     .marker.biz-fastfood .marker-inner { background: #FF6347; color: #fff; box-shadow: 0 0 15px #FF6347; }
     .marker.biz-shop .marker-inner { background: #4682B4; color: #fff; box-shadow: 0 0 15px #4682B4; }
     .marker.biz-office .marker-inner { background: #708090; color: #fff; box-shadow: 0 0 15px #708090; }
+    .marker.npc .marker-inner { background: #ffd700; color: #000; box-shadow: 0 0 20px #ffd700, 0 0 40px #ffd700; animation: pulse 1.5s infinite; }
     .marker.friend .marker-inner { background: var(--neon-mint); box-shadow: 0 0 15px var(--neon-mint); }
     .marker.self .marker-inner { background: var(--neon-pink); color: #fff; box-shadow: 0 0 15px var(--neon-pink); }
     .marker.partner .marker-inner { background: var(--neon-red); color: #fff; box-shadow: 0 0 20px var(--neon-red); }
@@ -166,6 +167,26 @@
     .friend-checkbox:hover { background: rgba(0,240,255,0.1); }
     .friend-checkbox input { width: auto; }
     .datetime-input { width: 100%; padding: 8px; background: rgba(0,0,0,0.6); color: white; border: 1px solid var(--neon-mint); border-radius: 6px; font-size: 14px; }
+    
+    /* Стили для сюжетных квестов */
+    .story-chapter { background: rgba(255, 204, 0, 0.1); border: 2px solid var(--neon-yellow); border-radius: 10px; padding: 12px; margin: 8px 0; }
+    .story-chapter.locked { opacity: 0.5; border-color: var(--line); }
+    .story-chapter.completed { border-color: var(--neon-green); background: rgba(57, 255, 20, 0.1); }
+    .story-chapter.active { border-color: var(--neon-pink); background: rgba(255, 45, 149, 0.1); }
+    .story-chapter h4 { margin: 0 0 8px; font-size: 16px; }
+    .story-chapter .status { font-size: 12px; font-weight: 700; margin-top: 8px; }
+    .dialogue-box { background: rgba(0,0,0,0.6); border: 2px solid var(--neon-mint); border-radius: 10px; padding: 15px; margin: 12px 0; }
+    .dialogue-speaker { font-weight: 700; color: var(--neon-yellow); margin-bottom: 8px; }
+    .dialogue-text { font-size: 14px; line-height: 1.6; }
+    .choice-btn { width: 100%; margin: 8px 0; padding: 12px; background: rgba(176, 38, 255, 0.2); border: 2px solid var(--neon-purple); color: #fff; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .choice-btn:hover { background: rgba(176, 38, 255, 0.4); }
+    .choice-btn.selected { background: rgba(176, 38, 255, 0.6); border-color: var(--neon-pink); }
+    .npc-avatar { font-size: 48px; text-align: center; margin: 12px 0; }
+    .objective-item { background: rgba(0,0,0,0.3); border-radius: 6px; padding: 8px; margin: 4px 0; font-size: 13px; }
+    .objective-item.completed { text-decoration: line-through; opacity: 0.6; }
+    .reward-box { background: rgba(255, 204, 0, 0.1); border: 2px solid var(--neon-yellow); border-radius: 8px; padding: 10px; margin: 12px 0; text-align: center; }
+    .reward-box strong { color: var(--neon-yellow); font-size: 16px; }
+    
     @media (max-width: 560px) {
       #hud { top: 8px; left: 8px; padding: 10px; }
       #mapStyleSwitcher { top: 8px; right: 8px; padding: 6px 10px; }
@@ -197,6 +218,7 @@
         <button id="inventoryBtn">🎒 Инвентарь</button>
         <button id="craftBtn">🔨 Крафт</button>
         <button id="marketBtn">🏪 Рынок</button>
+        <button id="storyBtn">📖 Сюжет</button>
         <button id="achievementsBtn">🎯 Достижения</button>
         <button id="leaderboardBtn">🏆 Рейтинг</button>
         <button id="eventsBtn">🎲 События</button>
@@ -252,6 +274,7 @@
     const eventMarkers = new Map();
     const bizMarkers = new Map();
     const coopMarkers = new Map();
+    const npcMarkers = new Map();
     let currentRouteLayer = null;
     let currentRouteLayerRadar = null;
     let currentRouteTaskId = null;
@@ -261,6 +284,7 @@
     let events = [];
     let businesses = [];
     let coopTasks = [];
+    let storyChapters = [];
     let inventory = [];
     let recipes = [];
     let marketListings = [];
@@ -287,7 +311,9 @@
       bread: { name: "🍞 Хлеб", type: "food", description: "Восстанавливает 20 энергии", energy: 20 },
       meat: { name: "🍖 Мясо", type: "food", description: "Восстанавливает 40 энергии", energy: 40 },
       medkit: { name: "💊 Аптечка", type: "medicine", description: "Восстанавливает 50 HP" },
-      key: { name: "🗝️ Ключ", type: "key", description: "Открывает сундуки" }
+      key: { name: "🗝️ Ключ", type: "key", description: "Открывает сундуки" },
+      artifact: { name: "🔮 Артефакт", type: "quest", description: "Загадочный предмет из старого мира" },
+      map_piece: { name: "🗺️ Фрагмент карты", type: "quest", description: "Часть карты сокровищ" }
     };
 
     const RECIPES = {
@@ -309,6 +335,13 @@
       loved: { name: "❤️ Любимчик", reward: "500₽" },
       level_5: { name: "⭐ Опытный", reward: "1000₽ + 10❤️" },
       level_10: { name: "🌟 Ветеран", reward: "5000₽ + 25❤️" }
+    };
+
+    const NPC_INFO = {
+      old_man: { name: "👴 Старик", location: "Центр города", avatar: "👴" },
+      trader: { name: "🧔 Торговец", location: "Северный рынок", avatar: "🧔" },
+      stranger: { name: "🕵️ Незнакомец", location: "Тёмный переулок", avatar: "🕵️" },
+      leader: { name: "👑 Лидер", location: "Ратуша", avatar: "👑" }
     };
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -338,7 +371,8 @@
       event: () => { playTone(880, 0.08, "sine"); setTimeout(() => playTone(1100, 0.08, "sine"), 80); setTimeout(() => playTone(1320, 0.15, "sine"), 160); },
       achievement: () => { playTone(880, 0.1, "sine"); setTimeout(() => playTone(1100, 0.1, "sine"), 100); setTimeout(() => playTone(1320, 0.1, "sine"), 200); setTimeout(() => playTone(1760, 0.3, "sine"), 300); },
       levelup: () => { playTone(440, 0.1, "square"); setTimeout(() => playTone(554, 0.1, "square"), 100); setTimeout(() => playTone(659, 0.1, "square"), 200); setTimeout(() => playTone(880, 0.3, "square"), 300); },
-      item: () => { playTone(660, 0.08, "sine"); setTimeout(() => playTone(880, 0.15, "sine"), 80); }
+      item: () => { playTone(660, 0.08, "sine"); setTimeout(() => playTone(880, 0.15, "sine"), 80); },
+      story: () => { playTone(440, 0.15, "sine"); setTimeout(() => playTone(554, 0.15, "sine"), 150); setTimeout(() => playTone(659, 0.2, "sine"), 300); }
     };
 
     function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -398,23 +432,6 @@
         sounds.item();
         notice(`🎁 Найдены предметы: ${itemNames}`);
       }
-    }
-
-    function formatDeadline(ts) {
-      if (!ts) return "нет";
-      const d = new Date(ts * 1000);
-      return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    }
-
-    function getDeadlineStatus(deadline) {
-      const now = Math.floor(Date.now() / 1000);
-      const diff = deadline - now;
-      if (diff <= 0) return { text: "⏰ Время вышло!", color: "var(--neon-red)" };
-      const hours = Math.floor(diff / 3600);
-      const minutes = Math.floor((diff % 3600) / 60);
-      if (hours > 24) return { text: `⏳ ${Math.floor(hours/24)}д ${hours%24}ч`, color: "var(--neon-green)" };
-      if (hours > 0) return { text: `⏳ ${hours}ч ${minutes}мин`, color: "var(--neon-yellow)" };
-      return { text: `⏳ ${minutes}мин`, color: "var(--neon-orange)" };
     }
 
     function toggleMenu() {
@@ -1142,6 +1159,16 @@
             }, "primary"));
           }
           row.append(btn("🗺️ Маршрут", async () => { await showRouteForTask({ lat: t.location_lat, lng: t.location_lng }); }));
+        } else if (item.kind === "npc") {
+          const npc = item.data;
+          const npcInfo = NPC_INFO[npc.npc_id] || { name: npc.npc_id, avatar: "👤" };
+          row.append(el("div", npcInfo.avatar, "npc-avatar"));
+          row.append(el("strong", npcInfo.name));
+          row.append(el("p", "📍 " + npcInfo.location, "muted"));
+          row.append(btn("💬 Поговорить", async () => {
+            box.close();
+            dialoguePanel(npc.npc_id);
+          }, "primary"));
         } else {
           const t = item.data;
           const typeIcons = { delivery: "🚗 Доставка", pickup: "📦 Забрать", reach: "📍 Точка", talk: "🗣️ Встреча", date: "🌹 Свидание" };
@@ -1227,6 +1254,8 @@
         else { cls = ft.type || "reach"; glyph = ft.type === "delivery" ? "🚗" : ft.type === "pickup" ? "📦" : ft.type === "talk" ? "🗣️" : "📍"; }
       } else if (first.kind === "coop") {
         cls = "coop"; glyph = "👥";
+      } else if (first.kind === "npc") {
+        cls = "npc"; glyph = first.data.avatar || "👤";
       } else if (first.kind === "partner") { cls = "partner"; glyph = "💖"; }
       else { cls = data.id === state.me.id ? "self" : "friend"; glyph = data.id === state.me.id ? "Я" : "●"; }
       if (items.length > 1) glyph = String(items.length);
@@ -1265,6 +1294,8 @@
         let title;
         if (items[0].kind === "coop") {
           title = "👥 " + data.title;
+        } else if (items[0].kind === "npc") {
+          title = data.name || "NPC";
         } else if (items.length > 1) {
           title = "Объектов: " + items.length;
         } else if (items[0].kind === "task") {
@@ -1332,6 +1363,7 @@
       $("inventoryBtn").hidden = !isLoggedIn;
       $("craftBtn").hidden = !isLoggedIn;
       $("marketBtn").hidden = !isLoggedIn;
+      $("storyBtn").hidden = !isLoggedIn;
       $("achievementsBtn").hidden = !isLoggedIn;
       $("leaderboardBtn").hidden = !isLoggedIn;
       $("eventsBtn").hidden = !isLoggedIn;
@@ -1384,6 +1416,48 @@
           title: biz.title, alt: biz.title, riseOnHover: true
         }).addTo(map).bindPopup(() => popup([{ kind: "business", data: biz }]));
         bizMarkers.set(biz.id, marker);
+      }
+    }
+
+    function drawCoopTasks() {
+      const now = Math.floor(Date.now() / 1000);
+      for (const [id, marker] of coopMarkers) {
+        const task = coopTasks.find(t => t.id === id);
+        if (!task || task.status !== "active" || task.deadline < now) {
+          map.removeLayer(marker);
+          coopMarkers.delete(id);
+        }
+      }
+      for (const task of coopTasks) {
+        if (coopMarkers.has(task.id)) continue;
+        if (task.status !== "active") continue;
+        if (task.deadline < now) continue;
+        const marker = L.marker([task.location_lat, task.location_lng], {
+          icon: L.divIcon({ className: "marker coop", html: '<div class="marker-inner">👥</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: "👥 " + task.title, alt: task.title, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "coop", data: task }]));
+        coopMarkers.set(task.id, marker);
+      }
+    }
+
+    function drawNPCs() {
+      for (const [id, marker] of npcMarkers) {
+        map.removeLayer(marker);
+        npcMarkers.delete(id);
+      }
+      const npcLocations = {
+        old_man: { lat: 55.75, lng: 37.61 },
+        trader: { lat: 55.76, lng: 37.62 },
+        stranger: { lat: 55.74, lng: 37.60 },
+        leader: { lat: 55.755, lng: 37.615 }
+      };
+      for (const [npcId, loc] of Object.entries(npcLocations)) {
+        const npcInfo = NPC_INFO[npcId];
+        const marker = L.marker([loc.lat, loc.lng], {
+          icon: L.divIcon({ className: "marker npc", html: '<div class="marker-inner">' + npcInfo.avatar + '</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
+          title: npcInfo.name, alt: npcInfo.name, riseOnHover: true
+        }).addTo(map).bindPopup(() => popup([{ kind: "npc", data: { npc_id: npcId, ...loc } }]));
+        npcMarkers.set(npcId, marker);
       }
     }
 
@@ -1669,6 +1743,89 @@
       }
     }
 
+    function storyPanel() {
+      const c = panel("📖 Сюжетная линия");
+      c.append(el("p", "Пройди через 5 глав и измени мир!", "muted"));
+      if (!storyChapters.length) {
+        c.append(el("p", "Загрузка...", "muted"));
+        return;
+      }
+      for (const chapter of storyChapters) {
+        const row = el("div", undefined, "story-chapter " + chapter.status);
+        const statusText = chapter.status === "locked" ? "🔒 Заблокировано" : chapter.status === "available" ? "📖 Доступно" : chapter.status === "active" ? "⏳ В процессе" : "✅ Завершено";
+        row.append(el("h4", chapter.index + ". " + chapter.title));
+        row.append(el("p", chapter.description, "muted"));
+        if (chapter.npc_info) {
+          row.append(el("p", "👤 " + chapter.npc_info.name + " · 📍 " + chapter.npc_info.location, "muted"));
+        }
+        row.append(el("p", statusText, "status"));
+        if (chapter.status === "available") {
+          row.append(btn("▶ Начать главу", async () => {
+            await api("story/" + chapter.id + "/start", {});
+            sounds.story();
+            box.close();
+            await refresh();
+            storyPanel();
+            notice("📖 Глава начата!");
+          }, "primary"));
+        } else if (chapter.status === "active") {
+          row.append(el("p", "Цели:", "muted"));
+          for (const obj of chapter.objectives) {
+            const objEl = el("div", "• " + obj.description, "objective-item");
+            row.append(objEl);
+          }
+          if (chapter.reward_cash > 0 || chapter.reward_hearts > 0 || chapter.reward_xp > 0) {
+            const rewardBox = el("div", undefined, "reward-box");
+            let rewardText = "🎁 Награда: ";
+            if (chapter.reward_cash > 0) rewardText += chapter.reward_cash + "₽ ";
+            if (chapter.reward_hearts > 0) rewardText += "+" + chapter.reward_hearts + "❤️ ";
+            if (chapter.reward_xp > 0) rewardText += "+" + chapter.reward_xp + " XP";
+            rewardBox.append(el("strong", rewardText));
+            row.append(rewardBox);
+          }
+          row.append(btn("✅ Завершить главу", async () => {
+            const result = await api("story/" + chapter.id + "/complete", {});
+            sounds.complete();
+            handleNewAchievements(result);
+            box.close();
+            await refresh();
+            let msg = "🎉 Глава завершена!";
+            if (result.rewards) {
+              if (result.rewards.cash > 0) msg += " 💵+" + result.rewards.cash + "₽";
+              if (result.rewards.hearts > 0) msg += " ❤️+" + result.rewards.hearts;
+              if (result.rewards.xp > 0) msg += " ⭐+" + result.rewards.xp + " XP";
+            }
+            notice(msg);
+          }, "primary"));
+        } else if (chapter.status === "completed") {
+          const date = new Date(chapter.completed_at * 1000).toLocaleDateString("ru-RU");
+          row.append(el("p", "Завершено: " + date, "muted"));
+        }
+        c.append(row);
+      }
+    }
+
+    function dialoguePanel(npcId) {
+      const npcInfo = NPC_INFO[npcId];
+      const c = panel("💬 " + npcInfo.name);
+      c.append(el("div", npcInfo.avatar, "npc-avatar"));
+      c.append(el("p", "📍 " + npcInfo.location, "muted"));
+      apiGet("npc/" + npcId + "/dialogue").then(data => {
+        for (const chapter of data.chapters) {
+          const row = el("div", undefined, "dialogue-box");
+          row.append(el("h4", chapter.title));
+          for (const line of chapter.dialogue) {
+            const speaker = el("div", line.speaker === npcId ? npcInfo.name : "Вы", "dialogue-speaker");
+            const text = el("div", line.text, "dialogue-text");
+            row.append(speaker, text);
+          }
+          c.append(row);
+        }
+      }).catch(e => {
+        c.append(el("p", "Ошибка загрузки диалога: " + e.message, "error"));
+      });
+    }
+
     async function refresh() {
       const version = ++refreshVersion;
       try {
@@ -1710,6 +1867,13 @@
         } catch(e) {
           marketListings = [];
         }
+        try {
+          const storyResult = await apiGet("story/chapters");
+          storyChapters = storyResult.chapters;
+          drawNPCs();
+        } catch(e) {
+          storyChapters = [];
+        }
       } catch (e) {
         if (version !== refreshVersion) return;
         if (e.status === 401) {
@@ -1719,27 +1883,6 @@
           $("menuToggle").hidden = true; closeMenu();
           $("account").textContent = "Войти"; authPanel();
         } else { notice("Не удалось обновить карту: " + (e.message || "ошибка сети")); }
-      }
-    }
-
-    function drawCoopTasks() {
-      const now = Math.floor(Date.now() / 1000);
-      for (const [id, marker] of coopMarkers) {
-        const task = coopTasks.find(t => t.id === id);
-        if (!task || task.status !== "active" || task.deadline < now) {
-          map.removeLayer(marker);
-          coopMarkers.delete(id);
-        }
-      }
-      for (const task of coopTasks) {
-        if (coopMarkers.has(task.id)) continue;
-        if (task.status !== "active") continue;
-        if (task.deadline < now) continue;
-        const marker = L.marker([task.location_lat, task.location_lng], {
-          icon: L.divIcon({ className: "marker coop", html: '<div class="marker-inner">👥</div>', iconSize: [40, 40], iconAnchor: [20, 20] }),
-          title: "👥 " + task.title, alt: task.title, riseOnHover: true
-        }).addTo(map).bindPopup(() => popup([{ kind: "coop", data: task }]));
-        coopMarkers.set(task.id, marker);
       }
     }
 
@@ -1755,6 +1898,7 @@
     $("inventoryBtn").onclick = requireUser(inventoryPanel);
     $("craftBtn").onclick = requireUser(craftPanel);
     $("marketBtn").onclick = requireUser(marketPanel);
+    $("storyBtn").onclick = requireUser(storyPanel);
     $("achievementsBtn").onclick = requireUser(achievementsPanel);
     $("leaderboardBtn").onclick = requireUser(leaderboardPanel);
     $("eventsBtn").onclick = requireUser(eventsPanel);
