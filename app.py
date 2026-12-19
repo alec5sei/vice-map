@@ -68,6 +68,18 @@ def distance_meters(lat1, lng1, lat2, lng2):
     return 6371000 * c
 
 
+def xp_for_level(level):
+    return 500 * level
+
+
+def level_from_xp(xp):
+    level = 1
+    while xp >= xp_for_level(level):
+        xp -= xp_for_level(level)
+        level += 1
+    return level, xp
+
+
 BUSINESS_TYPES = {
     "kiosk": {"title": "📰 Киоск", "price": 500, "income": 50, "interval": 600},
     "cafe": {"title": "☕ Кофейня", "price": 1500, "income": 150, "interval": 600},
@@ -76,12 +88,19 @@ BUSINESS_TYPES = {
     "office": {"title": "🏢 Офис", "price": 20000, "income": 2000, "interval": 600},
 }
 
-SHOP_ITEMS = {
-    "coffee": {"title": "☕ Кофе", "price": 80, "energy": 20, "description": "Бодрящий кофе"},
-    "pizza": {"title": "🍕 Пицца", "price": 150, "energy": 40, "description": "Сытная пицца"},
-    "energy_drink": {"title": "🥤 Энергетик", "price": 120, "energy": 30, "description": "Заряд энергии"},
-    "lunch": {"title": "🍱 Обед", "price": 300, "energy": 70, "description": "Полноценный обед"},
-}
+ACHIEVEMENTS = [
+    {"id": "first_task", "name": "🎯 Первые шаги", "description": "Выполни первое задание", "type": "tasks_done", "value": 1, "reward_cash": 100, "reward_hearts": 1},
+    {"id": "task_master", "name": "🏆 Мастер заданий", "description": "Выполни 10 заданий", "type": "tasks_done", "value": 10, "reward_cash": 500, "reward_hearts": 5},
+    {"id": "first_biz", "name": "💼 Первый бизнес", "description": "Купи свой первый бизнес", "type": "businesses_owned", "value": 1, "reward_cash": 200, "reward_hearts": 2},
+    {"id": "biz_collector", "name": "🏭 Коллекционер", "description": "Купи 5 бизнесов", "type": "businesses_owned", "value": 5, "reward_cash": 1000, "reward_hearts": 10},
+    {"id": "tycoon", "name": "👑 Магнат", "description": "Купи 10 бизнесов", "type": "businesses_owned", "value": 10, "reward_cash": 5000, "reward_hearts": 25},
+    {"id": "event_hunter", "name": "🎲 Охотник за событиями", "description": "Забери 10 случайных событий", "type": "events_claimed", "value": 10, "reward_cash": 300, "reward_hearts": 3},
+    {"id": "romantic", "name": "💖 Романтик", "description": "Проведи первое свидание", "type": "dates_done", "value": 1, "reward_cash": 500, "reward_hearts": 10},
+    {"id": "rich", "name": "💰 Богач", "description": "Накопи 10000₽", "type": "cash_reached", "value": 10000, "reward_cash": 0, "reward_hearts": 5},
+    {"id": "loved", "name": "❤️ Любимчик", "description": "Накопи 50❤️", "type": "hearts_reached", "value": 50, "reward_cash": 500, "reward_hearts": 0},
+    {"id": "level_5", "name": "⭐ Опытный", "description": "Достигни 5 уровня", "type": "level_reached", "value": 5, "reward_cash": 1000, "reward_hearts": 10},
+    {"id": "level_10", "name": "🌟 Ветеран", "description": "Достигни 10 уровня", "type": "level_reached", "value": 10, "reward_cash": 5000, "reward_hearts": 25},
+]
 
 
 def init_db():
@@ -94,8 +113,7 @@ def init_db():
                 password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER,
                 hearts INTEGER NOT NULL DEFAULT 0,
                 cash INTEGER NOT NULL DEFAULT 100,
-                energy INTEGER NOT NULL DEFAULT 100,
-                max_energy INTEGER NOT NULL DEFAULT 100,
+                xp INTEGER NOT NULL DEFAULT 0,
                 partner_code TEXT UNIQUE,
                 partner_id INTEGER REFERENCES users(id)
             )
@@ -143,11 +161,29 @@ def init_db():
             )
         """)
         conn.commit()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS user_stats (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id),
+                tasks_done INTEGER NOT NULL DEFAULT 0,
+                events_claimed INTEGER NOT NULL DEFAULT 0,
+                dates_done INTEGER NOT NULL DEFAULT 0,
+                businesses_owned INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        conn.commit()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS user_achievements (
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                achievement_id TEXT NOT NULL,
+                earned_at INTEGER NOT NULL,
+                PRIMARY KEY (user_id, achievement_id)
+            )
+        """)
+        conn.commit()
         migrations = [
             "ALTER TABLE users ADD COLUMN hearts INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN cash INTEGER NOT NULL DEFAULT 100",
-            "ALTER TABLE users ADD COLUMN energy INTEGER NOT NULL DEFAULT 100",
-            "ALTER TABLE users ADD COLUMN max_energy INTEGER NOT NULL DEFAULT 100",
+            "ALTER TABLE users ADD COLUMN xp INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN partner_code TEXT UNIQUE",
             "ALTER TABLE users ADD COLUMN partner_id INTEGER REFERENCES users(id)",
             "ALTER TABLE tasks ADD COLUMN hearts INTEGER NOT NULL DEFAULT 1",
@@ -165,11 +201,13 @@ def init_db():
         cur.close()
     else:
         conn.executescript("""
-            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 100, energy INTEGER NOT NULL DEFAULT 100, max_energy INTEGER NOT NULL DEFAULT 100, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, lat REAL, lng REAL, located_at INTEGER, hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 100, xp INTEGER NOT NULL DEFAULT 0, partner_code TEXT UNIQUE, partner_id INTEGER REFERENCES users(id));
             CREATE TABLE IF NOT EXISTS friendships (a INTEGER NOT NULL REFERENCES users(id), b INTEGER NOT NULL REFERENCES users(id), sender INTEGER NOT NULL REFERENCES users(id), accepted INTEGER NOT NULL DEFAULT 0, CHECK (a < b), PRIMARY KEY (a, b));
             CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id), assignee INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL DEFAULT 'reach', title TEXT NOT NULL, hearts INTEGER NOT NULL DEFAULT 1, cash INTEGER NOT NULL DEFAULT 0, reward TEXT NOT NULL DEFAULT '', lat REAL NOT NULL, lng REAL NOT NULL, status TEXT NOT NULL DEFAULT 'pending', done INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS random_events (id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', hearts INTEGER NOT NULL DEFAULT 0, cash INTEGER NOT NULL DEFAULT 0, lat REAL NOT NULL, lng REAL NOT NULL, expires_at INTEGER NOT NULL, claimed_by INTEGER);
             CREATE TABLE IF NOT EXISTS businesses (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id), type TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL, income INTEGER NOT NULL, lat REAL NOT NULL, lng REAL NOT NULL, purchased_at INTEGER NOT NULL, last_collect INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS user_stats (user_id INTEGER PRIMARY KEY REFERENCES users(id), tasks_done INTEGER NOT NULL DEFAULT 0, events_claimed INTEGER NOT NULL DEFAULT 0, dates_done INTEGER NOT NULL DEFAULT 0, businesses_owned INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS user_achievements (user_id INTEGER NOT NULL REFERENCES users(id), achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (user_id, achievement_id));
         """)
 
 
@@ -229,6 +267,123 @@ def pair(x, y):
     return min(x, y), max(x, y)
 
 
+def add_xp(uid, amount):
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("UPDATE users SET xp = xp + %s WHERE id = %s", (amount, uid))
+        cur.execute("SELECT xp FROM users WHERE id = %s", (uid,))
+        row = cur.fetchone()
+        conn.commit()
+        cur.close()
+        return row["xp"]
+    else:
+        conn.execute("UPDATE users SET xp = xp + ? WHERE id = ?", (amount, uid))
+        row = conn.execute("SELECT xp FROM users WHERE id = ?", (uid,)).fetchone()
+        conn.commit()
+        return row["xp"]
+
+
+def check_achievements(uid):
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT xp, cash, hearts FROM users WHERE id = %s", (uid,))
+        me = cur.fetchone()
+        cur.execute("SELECT * FROM user_stats WHERE user_id = %s", (uid,))
+        stats = cur.fetchone()
+        if not stats:
+            cur.execute("INSERT INTO user_stats(user_id) VALUES(%s)", (uid,))
+            conn.commit()
+            cur.execute("SELECT * FROM user_stats WHERE user_id = %s", (uid,))
+            stats = cur.fetchone()
+        cur.execute("SELECT achievement_id FROM user_achievements WHERE user_id = %s", (uid,))
+        earned = set(r["achievement_id"] for r in cur.fetchall())
+        level, _ = level_from_xp(me["xp"])
+        new_earned = []
+        for ach in ACHIEVEMENTS:
+            if ach["id"] in earned:
+                continue
+            got = False
+            if ach["type"] == "tasks_done" and stats["tasks_done"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "events_claimed" and stats["events_claimed"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "dates_done" and stats["dates_done"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "businesses_owned" and stats["businesses_owned"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "cash_reached" and me["cash"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "hearts_reached" and me["hearts"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "level_reached" and level >= ach["value"]:
+                got = True
+            if got:
+                cur.execute("INSERT INTO user_achievements(user_id, achievement_id, earned_at) VALUES(%s, %s, %s)", (uid, ach["id"], int(time.time())))
+                if ach["reward_cash"] > 0:
+                    cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (ach["reward_cash"], uid))
+                if ach["reward_hearts"] > 0:
+                    cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (ach["reward_hearts"], uid))
+                conn.commit()
+                new_earned.append(ach)
+        cur.close()
+    else:
+        me = conn.execute("SELECT xp, cash, hearts FROM users WHERE id = ?", (uid,)).fetchone()
+        stats = conn.execute("SELECT * FROM user_stats WHERE user_id = ?", (uid,)).fetchone()
+        if not stats:
+            conn.execute("INSERT INTO user_stats(user_id) VALUES(?)", (uid,))
+            conn.commit()
+            stats = conn.execute("SELECT * FROM user_stats WHERE user_id = ?", (uid,)).fetchone()
+        earned = set(r["achievement_id"] for r in conn.execute("SELECT achievement_id FROM user_achievements WHERE user_id = ?", (uid,)).fetchall())
+        level, _ = level_from_xp(me["xp"])
+        new_earned = []
+        for ach in ACHIEVEMENTS:
+            if ach["id"] in earned:
+                continue
+            got = False
+            if ach["type"] == "tasks_done" and stats["tasks_done"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "events_claimed" and stats["events_claimed"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "dates_done" and stats["dates_done"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "businesses_owned" and stats["businesses_owned"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "cash_reached" and me["cash"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "hearts_reached" and me["hearts"] >= ach["value"]:
+                got = True
+            elif ach["type"] == "level_reached" and level >= ach["value"]:
+                got = True
+            if got:
+                conn.execute("INSERT INTO user_achievements(user_id, achievement_id, earned_at) VALUES(?, ?, ?)", (uid, ach["id"], int(time.time())))
+                if ach["reward_cash"] > 0:
+                    conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (ach["reward_cash"], uid))
+                if ach["reward_hearts"] > 0:
+                    conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (ach["reward_hearts"], uid))
+                conn.commit()
+                new_earned.append(ach)
+    return new_earned
+
+
+def inc_stat(uid, stat_name, amount=1):
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT 1 FROM user_stats WHERE user_id = %s", (uid,))
+        if not cur.fetchone():
+            cur.execute("INSERT INTO user_stats(user_id) VALUES(%s)", (uid,))
+        cur.execute("UPDATE user_stats SET " + stat_name + " = " + stat_name + " + %s WHERE user_id = %s", (amount, uid))
+        conn.commit()
+        cur.close()
+    else:
+        if not conn.execute("SELECT 1 FROM user_stats WHERE user_id = ?", (uid,)).fetchone():
+            conn.execute("INSERT INTO user_stats(user_id) VALUES(?)", (uid,))
+        conn.execute("UPDATE user_stats SET " + stat_name + " = " + stat_name + " + ? WHERE user_id = ?", (amount, uid))
+        conn.commit()
+
+
 def generate_random_event(center_lat, center_lng, radius_km=2):
     event_types = [
         {"type": "find", "title": "🎁 Находка", "description": "Ты нашёл кошелёк!", "cash": (100, 300), "hearts": (1, 2), "time": 600},
@@ -275,7 +430,7 @@ def register():
         if USE_POSTGRES:
             cur = conn.cursor()
             cur.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,cash,energy,max_energy,partner_code) VALUES(%s,%s,%s,0,100,100,100,%s) RETURNING id",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,xp,partner_code) VALUES(%s,%s,%s,0,100,0,%s) RETURNING id",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             row = cur.fetchone()
@@ -284,7 +439,7 @@ def register():
             cur.close()
         else:
             cur = conn.execute(
-                "INSERT INTO users(name,name_key,password_hash,hearts,cash,energy,max_energy,partner_code) VALUES(?,?,?,0,100,100,100,?)",
+                "INSERT INTO users(name,name_key,password_hash,hearts,cash,xp,partner_code) VALUES(?,?,?,0,100,0,?)",
                 (name, name.casefold(), generate_password_hash(password), code),
             )
             uid = cur.lastrowid
@@ -330,12 +485,17 @@ def state():
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash,energy,max_energy,partner_code,partner_id FROM users WHERE id=%s", (uid,))
+        cur.execute("SELECT id,name,lat,lng,located_at,hearts,cash,xp,partner_code,partner_id FROM users WHERE id=%s", (uid,))
         me = cur.fetchone()
         if me is None:
             cur.close()
             session.clear()
             abort(401, "Пользователь не найден. Войдите заново.")
+        level, xp_in_level = level_from_xp(me["xp"])
+        me_dict = dict(me)
+        me_dict["level"] = level
+        me_dict["xp_in_level"] = xp_in_level
+        me_dict["xp_for_next"] = xp_for_level(level)
         cur.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -370,10 +530,15 @@ def state():
                     partner_nearby = dist <= 100
         cur.close()
     else:
-        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash,energy,max_energy,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
+        me = conn.execute("SELECT id,name,lat,lng,located_at,hearts,cash,xp,partner_code,partner_id FROM users WHERE id=?", (uid,)).fetchone()
         if me is None:
             session.clear()
             abort(401, "Пользователь не найден. Войдите заново.")
+        level, xp_in_level = level_from_xp(me["xp"])
+        me_dict = dict(me)
+        me_dict["level"] = level
+        me_dict["xp_in_level"] = xp_in_level
+        me_dict["xp_for_next"] = xp_for_level(level)
         links = conn.execute("""
             SELECT u.id,u.name,f.accepted,f.sender,
                    CASE WHEN f.accepted = 1 THEN u.lat END AS lat,
@@ -404,7 +569,7 @@ def state():
                     dist = distance_meters(me["lat"], me["lng"], partner["lat"], partner["lng"])
                     partner_nearby = dist <= 100
     return jsonify(
-        me=dict(me),
+        me=me_dict,
         links=[dict(r) for r in links],
         tasks=[dict(r) for r in tasks],
         partner=partner_info,
@@ -746,8 +911,11 @@ def remove_task(task_id):
                 cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, assignee_id))
             if cash > 0:
                 cur.execute("UPDATE users SET cash=cash+%s WHERE id=%s", (cash, assignee_id))
+            inc_stat(assignee_id, "tasks_done")
+            add_xp(assignee_id, 50)
         conn.commit()
         cur.close()
+        new_ach = check_achievements(assignee_id)
     else:
         task = conn.execute("SELECT hearts, cash, assignee FROM tasks WHERE id=? AND owner=? AND done=1", (task_id, session["uid"])).fetchone()
         if not task:
@@ -762,10 +930,13 @@ def remove_task(task_id):
                 conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, assignee_id))
             if cash > 0:
                 conn.execute("UPDATE users SET cash=cash+? WHERE id=?", (cash, assignee_id))
+            inc_stat(assignee_id, "tasks_done")
+            add_xp(assignee_id, 50)
         conn.commit()
+        new_ach = check_achievements(assignee_id)
     if not count:
         abort(403, "Недоступно.")
-    return jsonify(ok=True)
+    return jsonify(ok=True, new_achievements=[a["id"] for a in new_ach] if 'new_ach' in dir() else [])
 
 
 @app.post("/api/tasks/<int:task_id>/date-arrive")
@@ -811,8 +982,14 @@ def date_arrive(task_id):
         cur.execute("UPDATE tasks SET status='done', done=1 WHERE id=%s", (task_id,))
         cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, uid))
         cur.execute("UPDATE users SET hearts=hearts+%s WHERE id=%s", (hearts, partner_id))
+        inc_stat(uid, "dates_done")
+        inc_stat(partner_id, "dates_done")
+        add_xp(uid, 200)
+        add_xp(partner_id, 200)
         conn.commit()
         cur.close()
+        new_ach_me = check_achievements(uid)
+        new_ach_partner = check_achievements(partner_id)
     else:
         task = conn.execute("""
             SELECT t.*, u.partner_id
@@ -841,7 +1018,13 @@ def date_arrive(task_id):
         conn.execute("UPDATE tasks SET status='done', done=1 WHERE id=?", (task_id,))
         conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, uid))
         conn.execute("UPDATE users SET hearts=hearts+? WHERE id=?", (hearts, partner_id))
+        inc_stat(uid, "dates_done")
+        inc_stat(partner_id, "dates_done")
+        add_xp(uid, 200)
+        add_xp(partner_id, 200)
         conn.commit()
+        new_ach_me = check_achievements(uid)
+        new_ach_partner = check_achievements(partner_id)
     return jsonify(ok=True, hearts_earned=hearts)
 
 
@@ -900,8 +1083,11 @@ def claim_event(event_id):
             cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (cash, uid))
         if hearts > 0:
             cur.execute("UPDATE users SET hearts = hearts + %s WHERE id = %s", (hearts, uid))
+        inc_stat(uid, "events_claimed")
+        add_xp(uid, 30)
         conn.commit()
         cur.close()
+        new_ach = check_achievements(uid)
     else:
         event = conn.execute("SELECT * FROM random_events WHERE id = ?", (event_id,)).fetchone()
         if not event:
@@ -923,8 +1109,11 @@ def claim_event(event_id):
             conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (cash, uid))
         if hearts > 0:
             conn.execute("UPDATE users SET hearts = hearts + ? WHERE id = ?", (hearts, uid))
+        inc_stat(uid, "events_claimed")
+        add_xp(uid, 30)
         conn.commit()
-    return jsonify(ok=True, cash_earned=cash, hearts_earned=hearts)
+        new_ach = check_achievements(uid)
+    return jsonify(ok=True, cash_earned=cash, hearts_earned=hearts, new_achievements=[a["id"] for a in new_ach])
 
 
 @app.post("/api/events/generate")
@@ -1041,8 +1230,11 @@ def buy_business(business_id):
         new_id = cur.fetchone()["id"]
         if bt["price"] > 0:
             cur.execute("UPDATE users SET cash = cash - %s WHERE id = %s", (bt["price"], uid))
+        inc_stat(uid, "businesses_owned")
+        add_xp(uid, 100)
         conn.commit()
         cur.close()
+        new_ach = check_achievements(uid)
     else:
         me = conn.execute("SELECT cash FROM users WHERE id = ?", (uid,)).fetchone()
         if not me or me["cash"] < bt["price"]:
@@ -1054,8 +1246,11 @@ def buy_business(business_id):
         new_id = cur.lastrowid
         if bt["price"] > 0:
             conn.execute("UPDATE users SET cash = cash - ? WHERE id = ?", (bt["price"], uid))
+        inc_stat(uid, "businesses_owned")
+        add_xp(uid, 100)
         conn.commit()
-    return jsonify(ok=True, business_id=new_id)
+        new_ach = check_achievements(uid)
+    return jsonify(ok=True, business_id=new_id, new_achievements=[a["id"] for a in new_ach])
 
 
 @app.post("/api/businesses/<int:business_id>/collect")
@@ -1081,8 +1276,10 @@ def collect_business(business_id):
         income = periods * b["income"]
         cur.execute("UPDATE businesses SET last_collect = %s WHERE id = %s", (now, business_id))
         cur.execute("UPDATE users SET cash = cash + %s WHERE id = %s", (income, uid))
+        add_xp(uid, 10 * periods)
         conn.commit()
         cur.close()
+        new_ach = check_achievements(uid)
     else:
         b = conn.execute("SELECT * FROM businesses WHERE id = ? AND owner_id = ?", (business_id, uid)).fetchone()
         if not b:
@@ -1097,48 +1294,52 @@ def collect_business(business_id):
         income = periods * b["income"]
         conn.execute("UPDATE businesses SET last_collect = ? WHERE id = ?", (now, business_id))
         conn.execute("UPDATE users SET cash = cash + ? WHERE id = ?", (income, uid))
+        add_xp(uid, 10 * periods)
         conn.commit()
-    return jsonify(ok=True, income=income)
+        new_ach = check_achievements(uid)
+    return jsonify(ok=True, income=income, new_achievements=[a["id"] for a in new_ach])
 
 
-@app.get("/api/shop")
+@app.get("/api/achievements")
 @auth
-def get_shop():
-    return jsonify(items=SHOP_ITEMS)
-
-
-@app.post("/api/shop/<item_id>/buy")
-@auth
-def buy_shop_item(item_id):
+def get_achievements():
     uid = session["uid"]
-    if item_id not in SHOP_ITEMS:
-        abort(404, "Товар не найден")
-    item = SHOP_ITEMS[item_id]
     conn = db()
     if USE_POSTGRES:
         cur = conn.cursor()
-        cur.execute("SELECT cash, energy, max_energy FROM users WHERE id = %s", (uid,))
-        me = cur.fetchone()
-        if not me:
-            cur.close()
-            abort(404, "Пользователь не найден")
-        if me["cash"] < item["price"]:
-            cur.close()
-            abort(400, "Недостаточно денег. Нужно " + str(item["price"]) + "₽")
-        new_energy = min(me["max_energy"], me["energy"] + item["energy"])
-        cur.execute("UPDATE users SET cash = cash - %s, energy = %s WHERE id = %s", (item["price"], new_energy, uid))
-        conn.commit()
+        cur.execute("SELECT achievement_id, earned_at FROM user_achievements WHERE user_id = %s", (uid,))
+        earned = {r["achievement_id"]: r["earned_at"] for r in cur.fetchall()}
         cur.close()
     else:
-        me = conn.execute("SELECT cash, energy, max_energy FROM users WHERE id = ?", (uid,)).fetchone()
-        if not me:
-            abort(404, "Пользователь не найден")
-        if me["cash"] < item["price"]:
-            abort(400, "Недостаточно денег. Нужно " + str(item["price"]) + "₽")
-        new_energy = min(me["max_energy"], me["energy"] + item["energy"])
-        conn.execute("UPDATE users SET cash = cash - ?, energy = ? WHERE id = ?", (item["price"], new_energy, uid))
-        conn.commit()
-    return jsonify(ok=True, energy=new_energy)
+        rows = conn.execute("SELECT achievement_id, earned_at FROM user_achievements WHERE user_id = ?", (uid,)).fetchall()
+        earned = {r["achievement_id"]: r["earned_at"] for r in rows}
+    result = []
+    for ach in ACHIEVEMENTS:
+        row = dict(ach)
+        row["earned"] = ach["id"] in earned
+        row["earned_at"] = earned.get(ach["id"])
+        result.append(row)
+    return jsonify(achievements=result)
+
+
+@app.get("/api/leaderboard")
+@auth
+def get_leaderboard():
+    conn = db()
+    if USE_POSTGRES:
+        cur = conn.cursor()
+        cur.execute("SELECT id, name, xp, hearts, cash FROM users ORDER BY xp DESC LIMIT 50")
+        rows = cur.fetchall()
+        cur.close()
+    else:
+        rows = conn.execute("SELECT id, name, xp, hearts, cash FROM users ORDER BY xp DESC LIMIT 50").fetchall()
+    result = []
+    for i, r in enumerate(rows, 1):
+        row = dict(r)
+        row["rank"] = i
+        row["level"], _ = level_from_xp(r["xp"])
+        result.append(row)
+    return jsonify(leaderboard=result)
 
 
 if __name__ == "__main__":
